@@ -65,7 +65,7 @@
     "sample": 36950,
     "move-reach": 60000,
     "push-doze": 60000,
-    "settings-pages": 88648
+    "settings-pages": 116832
   },
   "phone-low": {
     "scene-tier": 99000
@@ -95,6 +95,6 @@
     "move-reach": 69339,
     "keyboard-scrolling": 54991,
     "rest": 262724,
-    "settings-pages": 87348
+    "settings-pages": 118510
   }
 }
