@@ -264,6 +264,7 @@ fun PhoneWorkspace(
     var pastId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(shownCard) {
         val ask = shownCard ?: return@LaunchedEffect
+        android.util.Log.i("PanelDiag", "show asked $ask tab=$tab")
         if (!session.answerShow(ask)) return@LaunchedEffect
         tab = PhoneTab.Home
         sceneRecord = null

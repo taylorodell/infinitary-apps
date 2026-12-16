@@ -377,6 +377,7 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
     val entry = model.entry(entryId) ?: return
     LaunchedEffect(shown) { if (shown) model.seen(entryId) }
     val page = if (shown) model.cardPage(entryId) else model.cardPages[entryId]
+    LaunchedEffect(shown, page, page?.stand, page?.generation) { android.util.Log.i("PanelDiag", "cardView $entryId shown=$shown page=${page?.let(System::identityHashCode)} stand=${page?.stand} g=${page?.generation}") }
     val shape = RoundedCornerShape(PhoneTheme.cardRadius)
     val shadow = PhoneTheme.cardShadows(dark).firstOrNull()
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = PhoneTheme.space2)) {

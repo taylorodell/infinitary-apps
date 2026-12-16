@@ -100,7 +100,7 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     val cardPages = mutableStateMapOf<String, PanelPage>()
     /** The entry Home shows, when it is one of the panels' cards. */
     var shownCard: String? = null
-        set(value) { if (value != field) { field = value; releaseCardPages() } }
+        set(value) { if (value != field) { android.util.Log.i("PanelDiag", "shownCard $field -> $value pages=${cardPages.keys}"); field = value; releaseCardPages() } }
 
     /** Where a panel's pointing goes: Home's message box, Settings, a task's record, a card on Home. */
     var onDraft: (String) -> Unit = {}
@@ -245,9 +245,10 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     fun cardPage(entryId: String): PanelPage? {
         if (!PanelPage.supported) return null
         cardPages[entryId]?.let { return it }
-        val entry = cards.entry(entryId) ?: return null
-        val panel = everyPanel.firstOrNull { it.id == entry.panel && it.frameVersion != null } ?: return null
+        val entry = cards.entry(entryId) ?: run { android.util.Log.i("PanelDiag", "cardPage $entryId: no entry"); return null }
+        val panel = everyPanel.firstOrNull { it.id == entry.panel && it.frameVersion != null } ?: run { android.util.Log.i("PanelDiag", "cardPage $entryId: no panel among ${everyPanel.map { it.id + "@" + it.frameVersion }}"); return null }
         val page = makePage(panel, entry)
+        android.util.Log.i("PanelDiag", "cardPage $entryId: made ${System.identityHashCode(page)} shownCard=$shownCard pages=${cardPages.keys}")
         // A card's page runs while it shows on Home; it never folds.
         page.setState(collapsed = false, shown = true)
         cardPages[entryId] = page
@@ -266,6 +267,7 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
 
     /** Hide on a panel's card: it leaves Home and its page closes. */
     fun hide(entryId: String) {
+        android.util.Log.i("PanelDiag", "hide $entryId")
         val entry = cards.entry(entryId) ?: return
         cards.close(entry.panel, entry.id)
         changedCards()
@@ -288,6 +290,7 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     private fun cardCall(panel: String, payload: JsonElement): JsonElement = when (payload["op"].text) {
         "emit" -> {
             val up = cards.emit(panel, payload["card"], front = payload["front"] == JsonPrimitive(true))
+            android.util.Log.i("PanelDiag", "emit $panel front=${payload["front"]} up=$up entries=${cards.entries.map { it.entryId + "#" + it.revision }}")
             changedCards()
             if (up.show) session.show(PhonePanelCardEntry.entryId(panel, up.id))
             JsonPrimitive(up.id)
@@ -332,12 +335,12 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     private fun syncCardPages() {
         for ((entryId, page) in cardPages.toMap()) {
             val entry = cards.entry(entryId)
-            if (entry != null) page.revise(entry) else cardPages.remove(entryId)?.release()
+            if (entry != null) page.revise(entry) else { android.util.Log.i("PanelDiag", "sync releases $entryId"); cardPages.remove(entryId)?.release() }
         }
     }
 
     private fun releaseCardPages() {
-        for (entryId in cardPages.keys.toList()) if (entryId != shownCard) cardPages.remove(entryId)?.release()
+        for (entryId in cardPages.keys.toList()) if (entryId != shownCard) { android.util.Log.i("PanelDiag", "shown releases $entryId"); cardPages.remove(entryId)?.release() }
     }
 
     /** The library the panels' files were built for, read once a version and kept on this device. */

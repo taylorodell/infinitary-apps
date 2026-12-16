@@ -39,6 +39,15 @@ import kotlin.math.abs
 class PanelsTabJourney : TalkJourney() {
     // One test: the join link works once, so every step reads the one home the first step joined.
     @Test fun panelsTab() {
+        try { panelsTabSteps() } catch (error: Throwable) {
+            runCatching { picture("diag-failure") }
+            val log = runCatching { device.executeShellCommand("logcat -d -v time -s PanelDiag:I") }.getOrDefault("")
+            throw AssertionError("${error.message}\n--- PanelDiag (last 30000) ---\n${log.takeLast(30_000)}", error)
+        }
+    }
+
+    private fun panelsTabSteps() {
+        device.executeShellCommand("logcat -G 16M"); device.executeShellCommand("logcat -c")
         launchJoined()
         requireAbsent(panelsTabSelector(), "With no panel on the computer, the bar is as it was")
 
@@ -255,6 +264,21 @@ class PanelsTabJourney : TalkJourney() {
         pressPage("Raise a note")
         requireWordsOnPage("Note from the panel", "The panel's own note shows on Home", 60_000)
         requireVisible(By.res("panel-card-phone-tally-card-1"), "the panel's own note")
+        repeat(DIAG_ROUNDS) { round ->
+            android.util.Log.i("PanelDiag", "journey round $round")
+            tap(By.res("panel-card-hide"))
+            requireThat(waitForGone(By.res("panel-card-phone-tally-card-1")), "round $round: Hide takes the raised note away")
+            pressCtrl(KeyEvent.KEYCODE_4)
+            tap(note)
+            requireSoon("round $round: the note shows on Home") { homeShows() }
+            requireWordsOnPage("Note from button", "round $round: the note's page draws", 60_000)
+            tap(By.res("panel-card-hide"))
+            requireThat(waitForGone(By.res("panel-card-phone-tally-note")), "round $round: Hide takes the note away")
+            pressCtrl(KeyEvent.KEYCODE_4)
+            pressPage("Raise a note")
+            requireWordsOnPage("Note from the panel", "round $round: the panel's own note shows on Home", 60_000)
+            requireVisible(By.res("panel-card-phone-tally-card-1"), "round $round: the panel's own note")
+        }
         pressCtrl(KeyEvent.KEYCODE_4)
         pressPage("Open the task")
         requireWords(By.res("task-record-title"), "Check the phone connection", "The panel's tap opens the seeded task's record", 20_000)
@@ -344,5 +368,6 @@ class PanelsTabJourney : TalkJourney() {
     companion object {
         /** The tab strip and the system bar under the column. */
         private const val BOTTOM_ROOM = 320
+        private const val DIAG_ROUNDS = 14
     }
 }

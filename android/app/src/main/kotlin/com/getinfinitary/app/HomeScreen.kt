@@ -348,7 +348,7 @@ private fun CardRow(
         snapshotFlow { pager.currentPage }.collect { covered[0] = rowCards.getOrNull(it)?.id }
     }
     // Only the shown panel card runs a page; one paged away from is born again from its kept place when it shows again.
-    LaunchedEffect(pager.currentPage, stage) { panels?.shownCard = stage.getOrNull(pager.currentPage)?.panelEntryId }
+    LaunchedEffect(pager.currentPage, stage) { android.util.Log.i("PanelDiag", "row page=${pager.currentPage} settled=${pager.settledPage} stage=${stage.map { it.id }}"); panels?.shownCard = stage.getOrNull(pager.currentPage)?.panelEntryId }
     // "N new" (`PhoneNewWalk`): a card is new until its sighting goes, or, for a panel's card, until it first shows.
     var walk by remember { mutableStateOf(PhoneNewWalk()) }
     val isNew: (PhoneCard) -> Boolean = { card -> card.panelEntryId?.let { panels?.isNew(it) == true } ?: !card.currentUpdateSeen }

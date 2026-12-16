@@ -125,8 +125,12 @@ class PanelPage(
     private var granted: List<String>? = null
 
     /** The panel's one view for this generation: made the first time it is asked for, then the same view. */
+    private val diag: String get() = (card?.entryId ?: panel.id) + "/" + System.identityHashCode(this) + "/g" + generation
+    private fun log(words: String) { android.util.Log.i("PanelDiag", "$diag $words") }
+
     fun makeView(context: Context, dark: Boolean, colorTheme: JsonElement, textScale: Double): WebView {
-        view?.let { updateTheme(dark, colorTheme); return it }
+        view?.let { log("makeView reuses, attached=${it.isAttachedToWindow} stand=$stand"); updateTheme(dark, colorTheme); return it }
+        log("makeView new")
         this.dark = dark
         this.colorTheme = colorTheme
         this.textScale = textScale
@@ -157,6 +161,12 @@ class PanelPage(
         web.isHorizontalScrollBarEnabled = false
         web.overScrollMode = WebView.OVER_SCROLL_NEVER
         web.webViewClient = Client(served)
+        web.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                log("console ${message.messageLevel()} ${message.message()} @${message.sourceId()}:${message.lineNumber()}")
+                return true
+            }
+        }
         WebViewCompat.addWebMessageListener(web, BRIDGE, setOf(ORIGIN)) { source, message, _, isMainFrame, reply ->
             // The sandboxed frame never reaches native code, even if a WebView gave it the listener.
             if (isMainFrame && source === view) receive(message, reply)
@@ -203,10 +213,12 @@ class PanelPage(
                 )
                 card?.let { fields["card"] = cardInput(it) }
                 input = JsonObject(fields)
+                log("load serves, view=${view != null}")
                 view?.loadDataWithBaseURL("$ORIGIN/panel/", PAGE, "text/html", "utf-8", null)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                log("load failed $error")
                 stand = Stand.CouldNotOpen((error as? PhonePanelFailure ?: PhonePanelFailure.Unreadable).sentence)
             }
         }
@@ -230,6 +242,7 @@ class PanelPage(
 
     /** Its page stopped answering or its render process ended: the first stop after a start mounts it again on its own. */
     private fun stopped() {
+        log("stopped reloaded=$reloaded")
         if (reloaded) { stand = Stand.Unresponsive; return }
         reloaded = true
         remount()
@@ -250,6 +263,7 @@ class PanelPage(
     }
 
     fun close() {
+        log("close view=${view != null} attached=${view?.isAttachedToWindow}")
         loading?.cancel(); loading = null
         assets?.cancel(); assets = null
         view?.let { web ->
@@ -365,6 +379,7 @@ class PanelPage(
         val asked = runCatching { PhoneJson.parse(message.data ?: return) }.getOrNull() ?: return
         val id = asked["id"].numeric ?: return
         val payload = asked["message"]
+        payload["type"].text.let { if (it != "ask") log("receive $it") }
         val web = view
         fun answer(value: JsonElement?, error: String? = null) {
             // A page closed or remounted meanwhile hears nothing.
@@ -438,7 +453,7 @@ class PanelPage(
             // The trusted page itself reaches here as the data URL loadDataWithBaseURL makes of it.
             if (request.isForMainFrame && request.url.scheme == "data") return null
             if (request.method != "GET") return notFound()
-            return served.load(request.url) ?: notFound()
+            return served.load(request.url) ?: run { log("404 ${request.url}"); notFound() }
         }
 
         // Only the parent page, loaded by native code, and in it the panel's own document, which a frame's src loads
@@ -447,10 +462,12 @@ class PanelPage(
             request.isForMainFrame || request.url.toString() != "https://panel-$mount.$SITE/"
 
         override fun onPageFinished(view: WebView, url: String) {
+            log("pageFinished mine=${view === this@PanelPage.view} input=${input != null}")
             if (view === this@PanelPage.view) mount()
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            log("renderGone crash=${detail.didCrash()}")
             // Every WebView of the ended process is gone; this page draws afresh once, then shows Retry.
             if (view === this@PanelPage.view) main.post { if (view === this@PanelPage.view) stopped() }
             return true
