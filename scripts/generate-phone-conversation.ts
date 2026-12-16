@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { replaceJsonPath, textFileMatches } from "./text-files.ts";
 import { ANDROID_APP_FIXTURES, ANDROID_KIT_FIXTURES, keepGenerated } from "./phone-android.ts";
 
 /**
@@ -234,8 +235,7 @@ try {
     // The core draws card ids and offer ids at random; each gets a stable stand-in, the same one wherever it recurs.
     const stable = new Map<string, string>();
     const files = new Map<string, string>();
-    const text = `${JSON.stringify(reading, null, 2)}\n`
-      .replaceAll(kept, "/kept")
+    const text = replaceJsonPath(`${JSON.stringify(reading, null, 2)}\n`, kept, "/kept")
       .replace(/(\/kept\/overflow\/[a-z-]+-)([0-9a-f]{8})\.txt/g, (_, name, id) => {
         if (!files.has(id)) files.set(id, String(files.size + 1).padStart(8, "0"));
         return `${name}${files.get(id)}.txt`;
@@ -246,9 +246,7 @@ try {
         return stable.get(id)!;
       });
     if (process.argv.includes("--check")) {
-      let current = "";
-      try { current = readFileSync(OUT, "utf8"); } catch {}
-      if (current !== text) throw staleGeneratedFile(OUT, "node scripts/generate-phone-conversation.ts");
+      if (!textFileMatches(OUT, text)) throw staleGeneratedFile(OUT, "node scripts/generate-phone-conversation.ts");
     } else writeFileSync(OUT, text);
     // The Android kit's tests replay the same readings (docs/android-build.md, "Generated files").
     keepGenerated(`${ANDROID_KIT_FIXTURES}/PhoneConversation.generated.json`, text, "node scripts/generate-phone-conversation.ts");

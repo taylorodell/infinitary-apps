@@ -32,6 +32,7 @@
 import { execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { normalizeLineEndings } from "./text-files.ts";
 
 export type OldNameClass = "reader" | "identity" | "words" | "history";
 
@@ -306,6 +307,7 @@ export function classify(
   line: string,
   oldName: { family: string; name: string },
 ): { class: OldNameClass; why: string } | null {
+  line = normalizeLineEndings(line).replace(/\n$/, "");
   for (const rule of RULES) {
     if (rule.families && !rule.families.includes(oldName.family)) continue;
     if (rule.path && !rule.path.test(path)) continue;
@@ -349,7 +351,7 @@ export function ledger(root: string): LedgerRow[] {
     if ((error as { status?: number }).status !== 1) throw error;
   }
   const rows: LedgerRow[] = [];
-  for (const raw of out.split("\n")) {
+  for (const raw of normalizeLineEndings(out).split("\n")) {
     const first = raw.indexOf(":");
     const second = raw.indexOf(":", first + 1);
     if (first < 0 || second < 0) continue;

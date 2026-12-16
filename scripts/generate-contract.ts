@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type * as Published from "../src/shared/publishedContract.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { textFileMatches } from "./text-files.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 /**
@@ -22,7 +23,7 @@ try {
   const path = join(REPO_ROOT, CONTRACT_FILE);
   const rendered = renderPublishedContract();
   if (process.argv.includes("--check")) {
-    if (readFileSync(path, "utf8") !== rendered)
+    if (!textFileMatches(path, rendered))
       throw staleGeneratedFile(CONTRACT_FILE, "pnpm generate:contract");
   } else {
     writeFileSync(path, rendered);

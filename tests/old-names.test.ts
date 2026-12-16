@@ -44,6 +44,9 @@ describe("the old-name ledger", () => {
         'export const SETTING_PREFIXES = ["INFINITARY_", "FM3000_"] as const;',
       ),
     ).toEqual([["FM3000_", "reader"]]);
+    expect(classOf("src/core/folderMove/takeOver.ts", '  "firstmate-3000",\r')).toEqual([
+      ["firstmate-3000", "identity"],
+    ]);
     expect(
       classOf(
         "src/shared/workUpdate.ts",

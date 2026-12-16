@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, transformWithEsbuild } from "vite";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { readTextFile, textFileMatches } from "./text-files.ts";
 
 // A card part a runbook ships is copied into a card body, whose size is capped. Its code - the
 // readable sources under src/core/runbooks/parts/, minified here - is the app's own part
@@ -37,7 +38,7 @@ const outputs: [string, string][] = [];
 const appParts: Record<string, { style: string; script: string }> = {};
 for (const part of parts) {
   const from = (extension: string) =>
-    readFileSync(new URL(`../src/core/runbooks/parts/${part.source}.${extension}`, import.meta.url), "utf8");
+    readTextFile(fileURLToPath(new URL(`../src/core/runbooks/parts/${part.source}.${extension}`, import.meta.url)));
   const css = await minified(from("css"), `${part.source}.css`, "css");
   const source = [from("js"), ...part.fragments.map((name) => from(`${name}.js`))].join("");
   const js = await minified(source, `${part.source}.js`, "js");
@@ -59,7 +60,7 @@ for (const part of parts) {
   appParts[part.source] = { style: css, script: js };
   const tokens = await minified(
     TOKENS.map((name) =>
-      readFileSync(new URL(`../src/renderer/src/design/tokens/${name}.css`, import.meta.url), "utf8"),
+      readTextFile(fileURLToPath(new URL(`../src/renderer/src/design/tokens/${name}.css`, import.meta.url))),
     ).join("\n"),
     "tokens.css",
     "css",
@@ -95,7 +96,7 @@ for (const part of appOnlyParts) {
   const chunk = Array.isArray(result) ? result[0]?.output[0] : undefined;
   if (chunk?.type !== "chunk") throw new Error(`${part.name}: the bundle produced no script.`);
   const js = chunk.code.trim();
-  const css = await minified(readFileSync(new URL(part.style, import.meta.url), "utf8"), `${part.name}.css`, "css");
+  const css = await minified(readTextFile(fileURLToPath(new URL(part.style, import.meta.url))), `${part.name}.css`, "css");
   if (/<\/(script|style)|<!--|-->/i.test(js + css))
     throw new Error(`${part.name}: a closing tag or a comment mark inside the bundled part.`);
   appParts[part.name] = { style: css, script: js };
@@ -106,6 +107,6 @@ outputs.push([APP_PARTS, `${JSON.stringify(appParts, null, 2)}\n`]);
 for (const [path, text] of outputs) {
   const output = fileURLToPath(new URL(path, import.meta.url));
   if (process.argv.includes("--check")) {
-    if (readFileSync(output, "utf8") !== text) throw staleGeneratedFile(relative(fileURLToPath(new URL("..", import.meta.url)), output), "node scripts/generate-runbook-parts.ts");
+    if (!textFileMatches(output, text)) throw staleGeneratedFile(relative(fileURLToPath(new URL("..", import.meta.url)), output), "node scripts/generate-runbook-parts.ts");
   } else writeFileSync(output, text);
 }

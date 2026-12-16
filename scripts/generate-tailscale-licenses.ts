@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { textFileMatches } from "./text-files.ts";
 
 type Platform = { goos: string; goarch: string };
 
@@ -182,8 +183,7 @@ if (isMain) {
     const outPath = join(root, file);
     const generated = generate(root);
     if (process.argv.includes("--check")) {
-      const current = existsSync(outPath) ? readFileSync(outPath, "utf8") : "";
-      if (current !== generated) {
+      if (!textFileMatches(outPath, generated)) {
         console.error(`${file} is out of date. Run: node scripts/generate-tailscale-licenses.ts`);
         process.exitCode = 1;
         continue;

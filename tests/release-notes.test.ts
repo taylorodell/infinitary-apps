@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { commitMessage } from "../scripts/batch-regenerate.ts";
 import { stableReleases } from "../scripts/docs-site-whats-new.ts";
 import { repositoryRelativePath, run } from "../scripts/release-notes";
+import { normalizeLineEndings } from "../scripts/text-files.ts";
 import { stableChanges } from "../scripts/x-announcement-draft.ts";
 import { webpBytes } from "./helpers/images";
 import { scratchDir } from "./helpers/scratchDirs";
@@ -1150,6 +1151,13 @@ describe("a fresh history", () => {
     expect(() => fresh.cli("validate")).toThrow(/is not the manifest it pins/);
   });
 
+  it("validates archived release manifest hashes from a CRLF checkout", () => {
+    const fresh = freshCopy(archivedHistory());
+    const manifest = join(fresh.dir, "release-notes/releases/1.0.1.json");
+    writeFileSync(manifest, readFileSync(manifest, "utf8").replaceAll("\n", "\r\n"));
+    expect(fresh.cli("validate")).toContain("consistent");
+  });
+
   it("chains a second history and validates it from a third checkout without tags", () => {
     const second = freshCopy(archivedHistory());
     second.commit("feat: another history", {
@@ -1281,7 +1289,8 @@ describe("the post-merge signed installer source", () => {
   // library or Electron, the app's executables, signing, electron-builder.yml's
   // Mac, signing or fuse settings, or app shutdown hold an alpha for the check.
   // The fixture is the project's own package.json and electron-builder.yml.
-  const realFile = (path: string) => readFileSync(join(__dirname, "..", path), "utf8");
+  const realFile = (path: string) =>
+    normalizeLineEndings(readFileSync(join(__dirname, "..", path), "utf8"));
   const builder = realFile("electron-builder.yml");
   const pkg = JSON.parse(realFile("package.json")) as Record<string, Record<string, string>>;
   const withVersion = (field: string, name: string, version: string) =>

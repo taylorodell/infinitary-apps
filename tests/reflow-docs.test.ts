@@ -1,7 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { reflowMarkdown, sentenceLineFiles } from "../scripts/reflow-docs.ts";
+import {
+  generatedFileMatches,
+  normalizedRawImportsPlugin,
+  readTextFile,
+  replaceJsonPath,
+  textFileMatches,
+} from "../scripts/text-files.ts";
+import { scratchDir } from "./helpers/scratchDirs.ts";
 
 const REPO_ROOT = resolve(__dirname, "..");
 
@@ -13,7 +21,7 @@ describe("one sentence per line", () => {
     expect(files).toContain(".claude/skills/infinitary-design/readme.md");
     expect(files.some((file) => file.includes("/vendor/"))).toBe(false);
     const unfinished = files.filter((file) => {
-      const text = readFileSync(join(REPO_ROOT, file), "utf8");
+      const text = readTextFile(join(REPO_ROOT, file));
       return reflowMarkdown(text) !== text;
     });
     // Fix with: node scripts/reflow-docs.ts --write
@@ -27,6 +35,47 @@ describe("one sentence per line", () => {
     expect(reflowMarkdown("- **Bold lead.** Then a second.\n  1. Nested one. And two.\n")).toBe(
       "- **Bold lead.**\n  Then a second.\n  1. Nested one.\n     And two.\n",
     );
+  });
+
+  it("reads a Windows checkout as the same paragraph and generated text", () => {
+    const lf = "One rule.\nTwo rules.\n\n```\nCode stays.\n```\n";
+    const crlf = lf.replaceAll("\n", "\r\n");
+    const file = join(scratchDir("windows-line-endings-"), "generated.txt");
+    writeFileSync(file, crlf);
+    expect(reflowMarkdown(crlf)).toBe(lf);
+    expect(readTextFile(file)).toBe(lf);
+    expect(normalizedRawImportsPlugin().load(`${file.replaceAll("\\", "/")}?raw`)).toBe(
+      'export default "One rule.\\nTwo rules.\\n\\n```\\nCode stays.\\n```\\n";',
+    );
+    expect(textFileMatches(file, lf)).toBe(true);
+    expect(generatedFileMatches(file, lf)).toBe(true);
+    expect(generatedFileMatches(file, Buffer.from(lf))).toBe(false);
+    expect(textFileMatches(file, "One different rule.\nTwo rules.\n")).toBe(false);
+  });
+
+  it("normalizes the real conversation overflow path from a Windows kept directory", () => {
+    const fixture = readFileSync(
+      join(
+        REPO_ROOT,
+        "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneConversation.generated.json",
+      ),
+      "utf8",
+    );
+    const kept = String.raw`C:\Users\Taylor\AppData\Local\Temp\phone-conversation-abc`;
+    const stable = "/kept/overflow/pasted-text-00000001.txt";
+    const windows = String.raw`${kept}\overflow\pasted-text-12345678.txt`;
+    const renderedOnWindows = `${JSON.stringify(
+      JSON.parse(fixture),
+      (_key, value) => (typeof value === "string" ? value.replaceAll(stable, windows) : value),
+      2,
+    )}\n`;
+    const repaired = replaceJsonPath(renderedOnWindows, kept, "/kept").replace(
+      /(\/kept\/overflow\/[a-z-]+-)([0-9a-f]{8})\.txt/g,
+      "$100000001.txt",
+    );
+    expect(JSON.parse(repaired)).toEqual(JSON.parse(fixture));
+    expect(repaired).toContain(stable);
+    expect(repaired).not.toContain("Users");
   });
 
   it("joins a hard-wrapped paragraph before it splits it", () => {

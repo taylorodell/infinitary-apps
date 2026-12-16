@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { cornerProblems } from "../scripts/card-leave";
+import { readTextFile } from "../scripts/text-files.ts";
 import { CARD_LEAVE } from "../src/shared/cardLeave";
 
-const docs = readFileSync("docs/card-authoring.md", "utf8");
+const docs = readTextFile("docs/card-authoring.md");
 
 // INF-1879: future card work must use the same corner owner and dispatcher, not only the same glyph.
 it("accepts the current shared corner and rejects a caller-owned close button", () => {
@@ -47,6 +48,10 @@ it("rejects a second close caller and out-of-order documentation through the lin
       ),
     }),
   ).toEqual([expect.stringContaining("corner rows must match")]);
+});
+
+it("reads the documentation table from a Windows checkout", () => {
+  expect(cornerProblems({ "docs/card-authoring.md": docs.replaceAll("\n", "\r\n") })).toEqual([]);
 });
 
 // INF-9684 part decline-words: decision Put aside rest words say it still waits and Decline ends it; notes and attention keep theirs.

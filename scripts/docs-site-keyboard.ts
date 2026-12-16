@@ -10,6 +10,7 @@ import {
   wordsOf,
 } from "../docs-site/languages.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { textFileMatches } from "./text-files.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 /**
@@ -248,6 +249,6 @@ if (process.argv[1]?.endsWith("docs-site-keyboard.ts")) {
   for (const { path, page } of pages) {
     const full = join(REPO_ROOT, path);
     if (!process.argv.includes("--check")) writeFileSync(full, page);
-    else if (!existsSync(full) || readFileSync(full, "utf8") !== page) throw staleGeneratedFile(path, "node scripts/docs-site-keyboard.ts");
+    else if (!existsSync(full) || !textFileMatches(full, page)) throw staleGeneratedFile(path, "node scripts/docs-site-keyboard.ts");
   }
 }

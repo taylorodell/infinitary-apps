@@ -127,6 +127,7 @@ import {
 import { compareSemver, isAlphaVersion, isStableVersion, parseSemver } from "../src/shared/semver.ts";
 import { isRegenerated } from "./batch-regenerate.ts";
 import { isDesktopPath, signedInstallerChanges } from "./desktop-build.ts";
+import { readTextFile } from "./text-files.ts";
 
 const NOTES_DIR = "release-notes";
 
@@ -417,7 +418,7 @@ function load(repo: { root: string }): Loaded {
       if (path !== `${NOTES_DIR}/releases/${parsed.manifest.version}.json`)
         problems.push(`${path}: a manifest is named for its version`);
       manifests.push({ path, manifest: parsed.manifest });
-      hashes.set(parsed.manifest.version, sha256(readFileSync(absolute)));
+      hashes.set(parsed.manifest.version, sha256(Buffer.from(readTextFile(absolute))));
     }
   }
   let archive: ReleaseArchive | null = null;

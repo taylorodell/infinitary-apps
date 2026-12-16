@@ -44,7 +44,6 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -59,6 +58,7 @@ import {
 } from "../src/shared/i18n/languages.ts";
 import { printErrors } from "./github-errors.ts";
 import { ANDROID_APP_FIXTURES, ANDROID_KIT, ANDROID_KIT_RESOURCES, ANDROID_RES, ktName } from "./phone-android.ts";
+import { normalizeLineEndings, normalizePathSeparators, readTextFile, textFileMatches } from "./text-files.ts";
 
 export const CATALOG_DIR = "src/shared/i18n/messages";
 export const COMPILED_PATH = "src/shared/i18n/messages.generated.ts";
@@ -1013,7 +1013,7 @@ export function readCatalogFiles(root = "."): { files: CatalogFiles; strays: str
         readdirSync(join(dir, entry.name))
           .filter((name) => name.endsWith(".json"))
           .sort(byName)
-          .map((name) => [name.slice(0, -".json".length), readFileSync(join(dir, entry.name, name), "utf8")]),
+          .map((name) => [name.slice(0, -".json".length), readTextFile(join(dir, entry.name, name))]),
       );
     } else if (entry.name.endsWith(".json")) strays.push(`${CATALOG_DIR}/${entry.name}`);
   }
@@ -1095,7 +1095,7 @@ export function layoutProblems(files: CatalogFiles, strays: string[] = []): stri
       const strangers = Object.keys(entries ?? {}).filter((id) => areaOf(id) !== area);
       for (const id of strangers)
         problems.push(`${file}: ${id} belongs in ${catalogFile(tag, id)}; run node scripts/generate-messages.ts`);
-      if (!strangers.length && wanted[area] !== text)
+      if (!strangers.length && wanted[area] !== normalizeLineEndings(text))
         problems.push(
           `${file}: keep its messages in name order, as the compiler writes them; run node scripts/generate-messages.ts`,
         );
@@ -1124,9 +1124,10 @@ function termOf(row: string): string {
  * changes that add different terms write different lines.
  */
 export function sortedGlossary(text: string): string {
-  const lines = text.split("\n");
+  const normalized = normalizeLineEndings(text);
+  const lines = normalized.split("\n");
   const header = lines.findIndex((line, at) => line.startsWith("|") && /^\|\s*-/.test(lines[at + 1] ?? ""));
-  if (header === -1) return text;
+  if (header === -1) return normalized;
   const start = header + 2;
   let end = start;
   while (end < lines.length && lines[end]?.startsWith("|")) end++;
@@ -1143,13 +1144,13 @@ export function readGlossaries(root = "."): Record<string, string> {
     readdirSync(dir)
       .filter((name) => name.endsWith(".md") && name !== "README.md")
       .sort(byName)
-      .map((name) => [`${GLOSSARY_DIR}/${name}`, readFileSync(join(dir, name), "utf8")]),
+      .map((name) => [`${GLOSSARY_DIR}/${name}`, readTextFile(join(dir, name))]),
   );
 }
 
 export function glossaryProblems(glossaries: Record<string, string>): string[] {
   return Object.entries(glossaries)
-    .filter(([, text]) => sortedGlossary(text) !== text)
+    .filter(([, text]) => sortedGlossary(text) !== normalizeLineEndings(text))
     .map(
       ([path]) =>
         `${path}: keep the Terms rows in name order by their English term; run node scripts/generate-messages.ts`,
@@ -1162,9 +1163,7 @@ export function glossaryProblems(glossaries: Record<string, string>): string[] {
  * tests can be, never read a half-written file.
  */
 function writeIfChanged(path: string, text: string): void {
-  try {
-    if (readFileSync(path, "utf8") === text) return;
-  } catch {}
+  if (textFileMatches(path, text)) return;
   mkdirSync(dirname(path), { recursive: true });
   const partial = `${path}.${process.pid}.partial`;
   writeFileSync(partial, text);
@@ -1196,7 +1195,7 @@ export function inlineCatalogPlugin(root: string): { name: string; enforce: "pre
     name: "inline-catalog",
     enforce: "pre",
     load(id) {
-      if (id.split("?")[0] !== compiled) return undefined;
+      if (normalizePathSeparators(id.split("?")[0]!) !== normalizePathSeparators(compiled)) return undefined;
       inline ??= compileCatalogs(readCatalogs(root)).inline;
       return inline;
     },
@@ -1311,8 +1310,8 @@ async function main(): Promise<void> {
     }
     const compiled = compileCatalogs(
       readCatalogs(),
-      readFileSync(PHONE_INFO_PLIST, "utf8"),
-      readFileSync(PHONE_SHORTCUTS_SWIFT, "utf8"),
+      readTextFile(PHONE_INFO_PLIST),
+      readTextFile(PHONE_SHORTCUTS_SWIFT),
     );
     const problems = [...layoutProblems(files, strays), ...glossaryProblems(glossaries), ...compiled.problems];
     // The desktop's modules are built, never committed: written in every mode, before the fixture words facts with them.
@@ -1320,11 +1319,7 @@ async function main(): Promise<void> {
     const phone = await phoneFiles(compiled);
     for (const [path, text] of Object.entries(phone)) {
       if (checking) {
-        let current = "";
-        try {
-          current = readFileSync(path, "utf8");
-        } catch {}
-        if (current !== text) problems.push(`${path} is out of step; run node scripts/generate-messages.ts`);
+        if (!textFileMatches(path, text)) problems.push(`${path} is out of step; run node scripts/generate-messages.ts`);
       } else if (!problems.length) {
         writeIfChanged(path, text);
       }

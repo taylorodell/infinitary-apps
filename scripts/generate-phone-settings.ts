@@ -1,9 +1,10 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "vite";
 import { REPO_ROOT } from "./moduleRunner.ts";
 import { inlineCatalogPlugin } from "./generate-messages.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { normalizedRawImportsPlugin, textFileMatches } from "./text-files.ts";
 import { ANDROID_ASSETS, ANDROID_WEBVIEW_TARGET, keepGenerated } from "./phone-android.ts";
 
 /**
@@ -26,7 +27,7 @@ export async function phoneSettingsScript(target = "safari18"): Promise<string> 
     logLevel: "error",
     // The phone has no module loader for one language at a time, so its
     // Settings words carry every language inline (docs/i18n.md, "The catalog").
-    plugins: [inlineCatalogPlugin(REPO_ROOT)],
+    plugins: [inlineCatalogPlugin(REPO_ROOT), normalizedRawImportsPlugin()],
     resolve: { alias: { "@shared": join(REPO_ROOT, "src/shared") } },
     build: {
       write: false,
@@ -44,7 +45,7 @@ if (process.argv[1] && process.argv[1].endsWith("generate-phone-settings.ts")) {
   const path = join(REPO_ROOT, PHONE_SETTINGS_SCRIPT);
   const script = await phoneSettingsScript();
   if (!process.argv.includes("--check")) writeFileSync(path, script);
-  else if (readFileSync(path, "utf8") !== script)
+  else if (!textFileMatches(path, script))
     throw staleGeneratedFile(PHONE_SETTINGS_SCRIPT, "node scripts/generate-phone-settings.ts");
   keepGenerated(ANDROID_SETTINGS_SCRIPT, await phoneSettingsScript(ANDROID_WEBVIEW_TARGET), "node scripts/generate-phone-settings.ts");
 }

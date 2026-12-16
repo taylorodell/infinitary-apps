@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type * as ProjectFiles from "../src/shared/projectFiles.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { textFileMatches } from "./text-files.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 /**
@@ -25,7 +26,7 @@ try {
     const rendered = `${JSON.stringify(schemas[kind], null, 2)}\n`;
     const path = join(REPO_ROOT, file);
     if (process.argv.includes("--check")) {
-      if (!existsSync(path) || readFileSync(path, "utf8") !== rendered)
+      if (!existsSync(path) || !textFileMatches(path, rendered))
         throw staleGeneratedFile(file, "node scripts/generate-project-file-schemas.ts");
     } else {
       writeFileSync(path, rendered);

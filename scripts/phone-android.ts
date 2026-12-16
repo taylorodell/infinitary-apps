@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { REPO_ROOT } from "./moduleRunner.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { generatedFileMatches } from "./text-files.ts";
 
 /**
  * Where the phone generators write the Android app's files, beside the iPhone app's (docs/android-build.md,
@@ -75,7 +76,7 @@ export function keepGenerated(file: string, contents: string | Buffer, command: 
   const path = join(REPO_ROOT, file);
   const bytes = Buffer.from(contents);
   if (process.argv.includes("--check")) {
-    if (!existsSync(path) || !readFileSync(path).equals(bytes)) throw staleGeneratedFile(file, command);
+    if (!generatedFileMatches(path, contents)) throw staleGeneratedFile(file, command);
     return;
   }
   mkdirSync(dirname(path), { recursive: true });

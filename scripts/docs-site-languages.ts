@@ -19,6 +19,7 @@ import {
 } from "../docs-site/languages.ts";
 import { errorLine } from "./github-errors.ts";
 import { REPO_ROOT } from "./moduleRunner.ts";
+import { normalizeLineEndings, readTextFile } from "./text-files.ts";
 
 /**
  * The docs site's languages check (docs/docs-site.md, "Languages"). It holds
@@ -87,7 +88,7 @@ function sectionsOf(text: string): Map<string, string> {
  * fingerprint of the whole page would be rewritten by both.
  */
 function sourceOf(english: string): Map<string, string> {
-  return new Map([...sectionsOf(english)].map(([key, part]) => [key, fingerprint(part)]));
+  return new Map([...sectionsOf(normalizeLineEndings(english))].map(([key, part]) => [key, fingerprint(part)]));
 }
 
 function sourceLines(source: ReadonlyMap<string, string>): string[] {
@@ -119,6 +120,8 @@ function recordedSource(text: string): Map<string, string> | undefined {
 
 /** A translated page with its `source` recorded from its English page, replacing any it had. */
 export function stamped(text: string, english: string): string {
+  text = normalizeLineEndings(text);
+  english = normalizeLineEndings(english);
   const { lines } = splitPage(text);
   const at = lines.findIndex((line) => /^source:/.test(line));
   let end = at + 1;
@@ -129,6 +132,7 @@ export function stamped(text: string, english: string): string {
 }
 
 export function splitPage(text: string): { fields: Map<string, string>; lines: string[]; body: string } {
+  text = normalizeLineEndings(text);
   const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
   const lines = match?.[1]?.split("\n") ?? [];
   const fields = new Map<string, string>();
@@ -350,7 +354,7 @@ function pagesIn(folder: string, skip: ReadonlySet<string> = new Set()): Map<str
       .filter((entry) => entry.isFile() && /\.mdx?$/.test(entry.name))
       .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"))
       .filter((path) => !skip.has(path.split("/")[0] ?? ""))
-      .map((path) => [path, readFileSync(join(folder, path), "utf8")]),
+      .map((path) => [path, readTextFile(join(folder, path))]),
   );
 }
 
@@ -380,8 +384,8 @@ export function stamp(path: string): void {
   const [segment, ...rest] = relative(pagesFolder(SOURCE_LANGUAGE), full).split(/[\\/]/);
   const known = catalogLanguages().filter((tag) => tag !== SOURCE_LANGUAGE).map(segmentOf);
   if (!segment || !known.includes(segment) || rest.length === 0) throw new Error(`${path} is not a translated page`);
-  const english = readFileSync(join(pagesFolder(SOURCE_LANGUAGE), ...rest), "utf8");
-  writeFileSync(full, stamped(readFileSync(full, "utf8"), english));
+  const english = readTextFile(join(pagesFolder(SOURCE_LANGUAGE), ...rest));
+  writeFileSync(full, stamped(readTextFile(full), english));
 }
 
 if (process.argv[1]?.endsWith("docs-site-languages.ts")) {

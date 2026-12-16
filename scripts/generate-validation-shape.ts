@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type * as Validation from "../src/shared/liveValidation.ts";
 import type * as SessionTools from "../src/core/session/tools.ts";
 import { staleGeneratedFile } from "./github-errors.ts";
+import { textFileMatches } from "./text-files.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 
 /**
@@ -25,7 +26,7 @@ try {
   const rendered = `${JSON.stringify(shape, null, 2)}\n`;
   const path = join(REPO_ROOT, FILE);
   if (process.argv.includes("--check")) {
-    if (readFileSync(path, "utf8") !== rendered)
+    if (!textFileMatches(path, rendered))
       throw staleGeneratedFile(FILE, "node scripts/generate-validation-shape.ts");
   } else {
     writeFileSync(path, rendered);

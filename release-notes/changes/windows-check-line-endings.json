@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-check-line-endings",
+      "reason": "Internal repository checks now normalize text line endings, so LF and Windows CRLF checkouts are judged from the same content without changing app behavior."
+    }
+  ]
+}

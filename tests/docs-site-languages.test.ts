@@ -60,6 +60,19 @@ describe("the docs site's languages check", () => {
     expect(languageProblems(site)).toEqual([]);
   });
 
+  it("reads LF and CRLF page copies as the same content", () => {
+    const windows = (pages: ReadonlyMap<string, string>) =>
+      new Map([...pages].map(([name, text]) => [name, text.replaceAll("\n", "\r\n")]));
+    const changed = {
+      ...site,
+      english: windows(site.english),
+      languages: new Map(
+        [...site.languages].map(([tag, pages]) => [tag, { ...pages, pages: windows(pages.pages) }]),
+      ),
+    };
+    expect(languageProblems(changed)).toEqual([]);
+  });
+
   it("refuses a language that lacks one of English's pages", () => {
     const name = pageWith(/./);
     const changed = withPages((pages) => pages.delete(name));

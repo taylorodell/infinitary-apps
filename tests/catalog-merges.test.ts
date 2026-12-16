@@ -25,6 +25,7 @@ import {
   TRANSLATIONS_DIR,
 } from "../scripts/generate-messages";
 import { ANDROID_APP_FIXTURES, ANDROID_KIT, ANDROID_KIT_RESOURCES } from "../scripts/phone-android";
+import { normalizeLineEndings } from "../scripts/text-files";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // INF-4066's direction 1, which the captain started ("only start 1"): two
@@ -97,7 +98,8 @@ const continueRebase = (cwd: string) =>
 const node = (cwd: string, ...args: string[]) =>
   spawnSync(process.execPath, args, { cwd, encoding: "utf8" });
 
-const read = (cwd: string, path: string) => readFileSync(join(cwd, path), "utf8");
+const read = (cwd: string, path: string) =>
+  normalizeLineEndings(readFileSync(join(cwd, path), "utf8"));
 
 function write(cwd: string, path: string, text: string): void {
   mkdirSync(dirname(join(cwd, path)), { recursive: true });
@@ -166,6 +168,7 @@ function project({ phoneCards = false } = {}): string {
     "scripts/github-errors.ts",
     // Where the compiler writes the Android app's words, and the project root it finds them from.
     "scripts/phone-android.ts",
+    "scripts/text-files.ts",
     "scripts/moduleRunner.ts",
     PHONE_INFO_PLIST,
     PHONE_SHORTCUTS_SWIFT,
@@ -179,7 +182,11 @@ function project({ phoneCards = false } = {}): string {
     if (/^[a-z]+\.ts$/.test(name)) copyFileSync(join(REPO, i18n, name), join(root, i18n, name));
   cpSync(join(REPO, CATALOG_DIR), join(root, CATALOG_DIR), { recursive: true });
   cpSync(join(REPO, GLOSSARY_DIR), join(root, GLOSSARY_DIR), { recursive: true });
-  symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"));
+  symlinkSync(
+    join(REPO, "node_modules"),
+    join(root, "node_modules"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
   write(root, "package.json", '{ "type": "module" }\n');
   write(
     root,

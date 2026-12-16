@@ -1,9 +1,9 @@
 /** INF-1879: enforce the table's single corner and presentation-only dispatcher. */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { CARD_LEAVE } from "../src/shared/cardLeave.ts";
+import { normalizeLineEndings, readTextFile } from "./text-files.ts";
 
 export function cornerProblems(files: Record<string, string>): string[] {
   const problems: string[] = [];
@@ -40,7 +40,8 @@ export function cornerProblems(files: Record<string, string>): string[] {
   if (closeCalls > 1) problems.push("The shell must have one card-close dispatcher");
   if (dismissCalls > 1) problems.push("The supervisor must have one corner dispatcher");
   const expected = Object.entries(CARD_LEAVE).map(([kind, row]) => `| \`${kind}\` | ${row.label} | ${row.operation} |`);
-  const section = (files["docs/card-authoring.md"] ?? "").split("## Put a card aside")[1]?.split(/^## /m)[0] ?? "";
+  const docs = normalizeLineEndings(files["docs/card-authoring.md"] ?? "");
+  const section = docs.split("## Put a card aside")[1]?.split(/^## /m)[0] ?? "";
   const rows = section.split("\n").filter(line => /^\| `[^`]+` \|/.test(line));
   if (JSON.stringify(rows) !== JSON.stringify(expected)) problems.push("docs/card-authoring.md: corner rows must match cardLeave.ts in order");
   return problems;
@@ -48,6 +49,6 @@ export function cornerProblems(files: Record<string, string>): string[] {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const paths = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "src", "docs/card-authoring.md"], { encoding: "utf8" }).trim().split("\n");
-  const problems = cornerProblems(Object.fromEntries([...new Set(paths)].map(path => [path, readFileSync(path, "utf8")])));
+  const problems = cornerProblems(Object.fromEntries([...new Set(paths)].map(path => [path, readTextFile(path)])));
   if (problems.length) { console.error(problems.join("\n")); process.exitCode = 1; }
 }

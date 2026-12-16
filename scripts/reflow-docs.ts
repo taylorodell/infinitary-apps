@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { readdirSync, writeFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { normalizeLineEndings, readTextFile } from "./text-files.ts";
 
 /**
  * One sentence per line for the project's prose: `docs/`, `primitives/` and the design
@@ -33,7 +34,7 @@ export function sentenceLineFiles(root: string = REPO_ROOT): string[] {
       if (entry.isDirectory()) {
         if (!SKIPPED_FOLDERS.has(entry.name)) walk(path);
       } else if (entry.name.endsWith(".md")) {
-        found.push(relative(root, path));
+        found.push(relative(root, path).split(sep).join("/"));
       }
     }
   };
@@ -131,7 +132,7 @@ function leadingSpaces(line: string): number {
 
 /** The same Markdown with every paragraph and list item at one sentence per line. */
 export function reflowMarkdown(markdown: string): string {
-  const lines = markdown.split("\n");
+  const lines = normalizeLineEndings(markdown).split("\n");
   const out: string[] = [];
   let run: Run | null = null;
   let fence: { mark: string; length: number } | null = null;
@@ -248,7 +249,7 @@ function main(args: string[]): number {
   const unfinished: string[] = [];
   for (const file of sentenceLineFiles()) {
     const path = join(REPO_ROOT, file);
-    const text = readFileSync(path, "utf8");
+    const text = readTextFile(path);
     const reflowed = reflowMarkdown(text);
     if (reflowed === text) continue;
     unfinished.push(file);
