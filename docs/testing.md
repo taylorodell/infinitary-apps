@@ -897,13 +897,15 @@ An alpha run that holds no group, such as one started before the groups, is stil
 A failed cut ends the wait too, so it never holds main's fixes; an alpha run that never started holds nothing after ten minutes, and that polling ends before GitHub's six-hour job limit.
 Its scripts ask GitHub again after a server error, the answer GitHub gives a request that takes it more than ten seconds, so one slow answer does not fail main's check.
 While it waits, merges keep queueing in the one waiting run; when main moved meanwhile, the run cancels itself, so the waiting run checks every merge at once.
-While the captain has paused the rolling pipeline, a run a push started cancels itself in that first job, and the next merge after Resume starts the run that covers the pause (`docs/alpha.md`, "Pausing the rolling pipeline").
+In release-enabled mode, a run started by a push during a rolling pipeline pause cancels itself in that first job, and the next merge after Resume starts the run that covers the pause (`docs/alpha.md`, "Pausing the rolling pipeline").
 A push that merged an outside contributor's pull request is left to the next batch (INF-6982, the captain: "make outside PRs not trigger this at all, and simply ride my next alpha cut from my batches").
 The `sort` job reads it as outside when the merged pull request's head is in another copy of the project, or in one since deleted, and main's newest push run at the commit before it ended `success` or `failure`, or was itself left to the next batch (`scripts/batch.mjs`).
 The run then shows the job `Main push · Left to the next batch (pull request N)`, which writes a summary and cancels the run the way a paused one does, so no check, Linux startup or alpha starts.
-It ends cancelled rather than passed: main's green mark stays on a version a main check ran, and the next run's alpha wait looks for no alpha this run would have started.
-The next batch, combined on top of `main`, checks the outside change with its own, and that batch's alpha ships it; a failure the two cause only together holds that batch, whose repair fixes forward.
-When the commit before it was never accounted for, such as a batch whose waiting run a newer push replaced, or a docs-only push that started no run, the push gets the full check and its alpha, as before.
+It ends cancelled rather than passed, so main's green mark stays on a version a main check ran.
+In release-enabled mode, the next run's alpha wait looks for no alpha this run would have started.
+The next batch, combined on top of `main`, checks the outside change with its own, and a failure the two cause only together holds that batch for repair.
+In release-enabled mode, that batch's alpha ships the change.
+When the commit before it was never accounted for, such as a batch whose waiting run a newer push replaced, or a docs-only push that started no run, the push gets the full check and, in release-enabled mode, its alpha.
 The newest passing run of `main.yml` is main's green mark: its commit is the newest version main's full check passed, and no other record names it.
 An untagged journey that fails fails the alpha cut from that run, which publishes nothing, while main's mark still moves (`docs/alpha.md`, "Failed alpha checks").
 A failed run fails on the version it checked, which can be older than `main`'s head, so a repair reads that run and the range of commits since the newest passing one.

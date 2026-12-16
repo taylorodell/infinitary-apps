@@ -4,9 +4,9 @@ name: main
 # B): every push to main starts this run, which runs the full check only for
 # files no merge batch built (INF-3052; its sort job says how). It checks the
 # desktop app's release (INF-2498, the captain: "the main check should be
-# clarified to be specifically about the desktop app's release"): its passing
-# run is what the desktop app's alpha is cut from. The workflow's name, main,
-# stays, since the Automation rule reads it; its job names lead with their
+# clarified to be specifically about the desktop app's release"): in
+# release-enabled mode, the alpha is cut from its passing run. The workflow's
+# name, main, stays since the Automation rule reads it; its job names lead with their
 # trigger, and the alpha's proof reader and stable promotion read them through
 # scripts/ci-job-names.mjs. It replaces the nightly full check. Main runs no old
 # journey set (INF-2480, the captain: "old set at the release check only, from
@@ -22,8 +22,8 @@ name: main
 # Runs queue and never cancel one another: with cancel-in-progress false
 # GitHub keeps the running run, holds at most one waiting run, and drops an
 # older waiting run when a newer push arrives, so a burst of merges is checked
-# once at its newest version. Its first job waits while the previous run's
-# alpha is cut, in the alpha run's concurrency group on no machine
+# once at its newest version. In release-enabled mode the first job waits
+# for the previous alpha in its concurrency group on no machine
 # (alpha-wait.yml), so merges keep queueing until the cut ends, and a run
 # that waited while main moved cancels itself for the waiting one.
 # The newest passing run of this workflow is main's green mark
@@ -32,11 +32,9 @@ name: main
 # A push that merged an outside contributor's pull request is left to the
 # next batch (INF-6982, the captain: "make outside PRs not trigger this at
 # all, and simply ride my next alpha cut from my batches"): the sort reads it,
-# and the run cancels itself, as a paused one does, before any check or alpha
-# starts. It ends cancelled rather than passed, so main's green mark stays on
-# a version a main check ran, and the next run's alpha wait reads no alpha
-# this run would have started. The next batch, combined on top of main,
-# checks the change, and its alpha ships it.
+# and the run cancels itself before verification or dispatch. It ends
+# cancelled so main's green mark stays on a checked version. The next batch,
+# combined on top of main, checks the change in both modes.
 
 # Phone-only and docs-only pushes do not start this workflow (INF-2492), the
 # Android app's included (INF-10335).
@@ -100,9 +98,9 @@ jobs:
   # standing in (INF-8458's fix, the captain's pick "Both: rerun less often,
   # and confirm what still reruns"). Otherwise it partly covers its push:
   # the full check below runs only the lanes of main's full check that are no
-  # journey lanes and that the batch's run did not pass on its first try, and
-  # the alpha runs only the journey lanes it did not pass on its first try
-  # (scripts/check-lanes.mjs). The sort writes why to the run's summary,
+  # journey lanes and that the batch's run did not pass on its first try.
+  # In release-enabled mode the alpha runs the journey lanes the batch did
+  # not pass on its first try (scripts/check-lanes.mjs). The sort writes why to the run's summary,
   # naming those lanes.
   # Each of its GitHub reads waits out GitHub not answering for up to 10
   # minutes (scripts/github-patience.mjs): one server error once sent a
@@ -234,8 +232,8 @@ jobs:
         run: echo "Batch run $BATCH swept exactly these files; this run reruns $LANES (startup fixtures $STARTUP), the lanes it did not pass on its first try."
   # A push that merged an outside pull request on a commit main's check
   # accounted for (scripts/batch.mjs): the run stops itself, as alpha-wait.yml
-  # stops a paused one. The next sort reads this job's name to know the run
-  # left its push to the next batch. It waits for no alpha cut, so the run
+  # stops a paused release-enabled run. The next sort reads this job's name
+  # to know the run left its push to the next batch. It waits for no cut, so the run
   # never holds main's queue behind one.
   outside:
     needs: sort
@@ -254,7 +252,7 @@ jobs:
           retries: 3
           script: |
             const pull = Number(process.env.PULL);
-            await core.summary.addHeading('Left to the next batch').addRaw(`This push merged pull request #${pull} from another copy of the project, so this check of ${context.sha} cancels itself and cuts no alpha. The next batch, combined on top of main, checks this change, and its alpha ships it.`).write();
+            await core.summary.addHeading('Left to the next batch').addRaw(`This push merged pull request #${pull} from another copy of the project, so this check of ${context.sha} cancels itself and cuts no alpha. The next batch, combined on top of main, checks this change. In release-enabled mode, its alpha also ships it.`).write();
             await github.rest.actions.cancelWorkflowRun({...context.repo, run_id: context.runId});
             // GitHub stops this job within moments. The wait keeps the run from ending passed before the
             // cancel lands, which would move main's green mark onto a version no main check ran.
@@ -294,7 +292,7 @@ jobs:
     with:
       trigger: ${{ (github.event_name != 'workflow_dispatch' && 'Main push' || 'Manual request') }}
       ref: ${{ github.sha }}
-  # The alpha cut from this run (docs/alpha.md, "Cutting an alpha"): once
+  # In release-enabled mode (docs/alpha.md, "Cutting an alpha"), once
   # every check above passed, the last job starts release.yml by dispatch,
   # naming this run. The release names itself after this run, waits for it to
   # end and reads its proof (scripts/main-alpha-proof.mjs). A check started

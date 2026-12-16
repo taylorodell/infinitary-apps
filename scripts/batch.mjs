@@ -142,7 +142,7 @@ async function parentAccounted(github, repo, sha) {
  *   runs outright: `lanes` names the lanes of main's full check that are no
  *   journey lanes and that run did not pass on its first try, which main
  *   reruns, and `journeys` the journey lanes it did not pass on its first
- *   try, which the alpha reruns;
+ *   try, which the alpha reruns in release-enabled mode;
  * - full otherwise: main moved under the batch, or no run passed.
  * The pushed version is the batch's whenever a run passed on its tree, so
  * its check files are the ones that run read.
@@ -174,7 +174,7 @@ export function sortBatchPull({ tree, pull, runs, files, total, checkFiles }) {
     run: run.id,
     lanes,
     journeys,
-    reason: `Batch run ${run.id} passed on exactly these files, but ${which}, and that run did not pass every job main's full check runs outright, so main reruns only the lanes it did not pass on its first try: ${listed(lanes)}; the alpha reruns the journey lanes it did not pass on its first try: ${listed(journeys)}.`,
+    reason: `Batch run ${run.id} passed on exactly these files, but ${which}, and that run did not pass every job main's full check runs outright, so main reruns only the lanes it did not pass on its first try: ${listed(lanes)}; in release-enabled mode, the alpha reruns the journey lanes it did not pass on its first try: ${listed(journeys)}.`,
   };
 }
 

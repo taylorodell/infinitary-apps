@@ -237,10 +237,10 @@ describe("main's check sorting a push that merged a batch pull request", () => {
       `Batch run ${rehearsal.run} passed on exactly these files and passed every job main's full check runs outright; it changed .github/workflows/verify.yml, which its own run reads.`,
     );
     expect(reason({ runs: [confirmed], files: changed, total: 3 })).toBe(
-      `Batch run ${rehearsal.run} passed on exactly these files, but it changed .github/workflows/verify.yml, which its own run reads, and that run did not pass every job main's full check runs outright, so main reruns only the lanes it did not pass on its first try: integration-2; the alpha reruns the journey lanes it did not pass on its first try: none.`,
+      `Batch run ${rehearsal.run} passed on exactly these files, but it changed .github/workflows/verify.yml, which its own run reads, and that run did not pass every job main's full check runs outright, so main reruns only the lanes it did not pass on its first try: integration-2; in release-enabled mode, the alpha reruns the journey lanes it did not pass on its first try: none.`,
     );
     expect(reason({ runs: [confirmed], total: 3001 })).toBe(
-      `Batch run ${rehearsal.run} passed on exactly these files, but GitHub listed only part of its files, so it may have changed a check file its own run reads, and that run did not pass every job main's full check runs outright, so main reruns only the lanes it did not pass on its first try: integration-2; the alpha reruns the journey lanes it did not pass on its first try: none.`,
+      `Batch run ${rehearsal.run} passed on exactly these files, but GitHub listed only part of its files, so it may have changed a check file its own run reads, and that run did not pass every job main's full check runs outright, so main reruns only the lanes it did not pass on its first try: integration-2; in release-enabled mode, the alpha reruns the journey lanes it did not pass on its first try: none.`,
     );
     expect(reason({ tree: "d".repeat(40) })).toBe(
       `No run of batch pull request #${rehearsal.number} passed on exactly these files, so main's full check runs.`,
