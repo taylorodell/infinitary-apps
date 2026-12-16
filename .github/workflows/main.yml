@@ -78,6 +78,9 @@ jobs:
   # workflow gets it too (scripts/ci-job-names.mjs): a check started by hand
   # is a manual request, never a main push.
   alpha-wait:
+    # Keep this repository guard in sync with alpha: this fork checks main
+    # without release history, and must never dispatch a rolling alpha.
+    if: ${{ github.repository != 'taylorodell/infinitary-apps' }}
     name: ${{ format('{0} · Alpha cut wait', (github.event_name != 'workflow_dispatch' && 'Main push' || 'Manual request')) }}
     uses: ./.github/workflows/alpha-wait.yml
     with:
@@ -207,7 +210,8 @@ jobs:
   # name to the batch run (scripts/main-alpha-proof.mjs).
   covered:
     needs: [alpha-wait, sort]
-    if: needs.sort.outputs.kind == 'covered'
+    # A check-only run deliberately skips alpha-wait, not its batch proof.
+    if: ${{ !cancelled() && !failure() && needs.sort.outputs.kind == 'covered' }}
     name: ${{ format('{0} · Covered by batch run {1}', (github.event_name != 'workflow_dispatch' && 'Main push' || 'Manual request'), needs.sort.outputs.batch) }}
     runs-on: ubuntu-24.04
     steps:
@@ -219,7 +223,7 @@ jobs:
   # (scripts/main-alpha-proof.mjs).
   partial:
     needs: [alpha-wait, sort]
-    if: needs.sort.outputs.kind == 'partial'
+    if: ${{ !cancelled() && !failure() && needs.sort.outputs.kind == 'partial' }}
     name: ${{ format('{0} · Partly covered by batch run {1}', (github.event_name != 'workflow_dispatch' && 'Main push' || 'Manual request'), needs.sort.outputs.batch) }}
     runs-on: ubuntu-24.04
     steps:
@@ -297,7 +301,7 @@ jobs:
   # by hand cuts no alpha.
   alpha:
     needs: [alpha-wait, sort, covered, partial, outside, verify, startup]
-    if: ${{ !cancelled() && !failure() && github.event_name != 'workflow_dispatch' && (needs.sort.outputs.kind == 'full' || needs.sort.outputs.kind == 'covered' || needs.sort.outputs.kind == 'partial') }}
+    if: ${{ !cancelled() && !failure() && github.repository != 'taylorodell/infinitary-apps' && github.event_name != 'workflow_dispatch' && (needs.sort.outputs.kind == 'full' || needs.sort.outputs.kind == 'covered' || needs.sort.outputs.kind == 'partial') }}
     name: ${{ format('{0} · Start the alpha cut', (github.event_name != 'workflow_dispatch' && 'Main push' || 'Manual request')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -534,7 +534,8 @@ After that setup, a separately authorized alpha proves public fetch-back, both t
 
 ## Cutting an alpha
 
-A rolling `main.yml` run that passed automatically starts an alpha at that exact commit (INF-2259, the captain's accepted override).
+A release-enabled rolling `main.yml` run that passed automatically starts an alpha at that exact commit (INF-2259, the captain's accepted override).
+On `taylorodell/infinitary-apps`, main verification neither waits for nor dispatches a rolling alpha (`docs/testing.md`, "Main's desktop release check").
 The alpha cuts only when no earlier alpha is still being cut, no stable is being promoted or rehearsed, and something the desktop app is built from changed since the previous release ("An alpha with nothing new to build", below).
 Main's last job, once every check before it passed, dispatches `release.yml` with `channel` alpha, the checked source as `candidate`, and its own run as `main_run` and `main_run_number`.
 It starts the cut by dispatch, naming its own run, rather than by a completion trigger on `release.yml` (INF-3738).

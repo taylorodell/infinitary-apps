@@ -870,7 +870,10 @@ Its length has two lines, the captain's picks, built as the prompt budget's two 
 ## Main's desktop release check
 
 Main's check is the desktop app's release check (INF-2498, the captain: "the main check should be clarified to be specifically about the desktop app's release").
-Its passing run is what the desktop app's alpha is cut from; the phone app releases through its own checks (`ios-release.yml`).
+In the release-enabled repository, its passing run is what the desktop app's alpha is cut from; the phone app releases through its own checks (`ios-release.yml`).
+On `taylorodell/infinitary-apps`, `main.yml` is check-only: it skips both `alpha-wait` and alpha dispatch without reading release history or honoring the rolling alpha pause.
+The fork still sorts pushes against batch proof, records covered and partial results, defers outside merges as before, and runs the desktop and Linux startup checks that lack batch coverage.
+Manual requests run the full check in both modes and never dispatch an alpha.
 A push to `main` starts `main.yml` (INF-2146, the captain's approved plan, direction B), which calls the full check for files no merge batch built ("The swept batch").
 A batch merges with the person's own sign-in, so its merge is a push like any other and starts the run itself.
 Beside the full check it calls `linux-startup.yml`, the Linux automatic startup fixtures (INF-2441); a push the swept batch covered runs neither, since the batch ran both.
@@ -884,7 +887,7 @@ It runs no old journey set (INF-2480, the captain: "old set at the release check
 It replaces the nightly full check, which requested it and the phone check on `main` once a night.
 Main runs no phone check (INF-2492, the captain: "remove phone check from main altogether. we run all phone check parts at release"): `ios-release.yml` calls `phone.yml` at its resolved source before each TestFlight upload, which runs every part on the iPhone and the parts about the iPad and the iPhone Duo on each, in one job from one build.
 The workflow's concurrency group never cancels a run in progress, so GitHub keeps the running run and at most one waiting run; a newer push replaces the waiting one, and a burst of merges is checked once at its newest version.
-No check starts while the previous check's alpha is being cut (INF-2465, the captain: "i want to make it so that the next main check keeps queueing all merges until the alpha is actually cut successfully, not while the alpha cut is still happening").
+In release-enabled mode, no check starts while the previous check's alpha is being cut (INF-2465, the captain: "i want to make it so that the next main check keeps queueing all merges until the alpha is actually cut successfully, not while the alpha cut is still happening").
 The run's wait, `alpha-wait.yml`, lists the rolling alpha runs by the name `release.yml` gives them ("Alpha from main run N") and waits while any is still running, including one re-run after it ended.
 It also waits for the alpha cut from the newest earlier main run that passed, which that run's last job dispatched (`docs/alpha.md`, "Cutting an alpha"); a failed run dispatches none.
 The wait holds no machine while an alpha is cut, and nobody waits longer for it (INF-2834, the captain's pick: "Make main's wait for an alpha cut hold no machine").
@@ -908,7 +911,7 @@ Merging continues while a run is red.
 A red run reaches the crew through the captain's own Automation rules on GitHub's event "A workflow run fails", for the workflows `main` and `release` on the branch `main` (`docs/integrations.md`, "GitHub's events"): its words start one repair crewmate under the main repair direction, or steer the repair already open, and the app's code names no repair (INF-2146).
 The repair fixes forward, and a revert is the last resort, on the captain's click.
 A failed journey fails the alpha's run, `release.yml`'s "Alpha from main run N", not main's, so a rule watches `release` too (the captain on INF-2508: "Yes: watch the release workflow on main too").
-A successful completed main run automatically starts an alpha at that exact source, not a newer main head (`docs/alpha.md`, "Cutting an alpha").
+A successful release-enabled main push automatically starts an alpha at that exact source, not a newer main head (`docs/alpha.md`, "Cutting an alpha").
 That alpha ends green without cutting while an earlier alpha is still being cut or a stable is being promoted or rehearsed, or when nothing the desktop app is built from changed since the previous release (`docs/alpha.md`, "An alpha with nothing new to build").
 The alpha reuses main's checks after reading both owners and every latest per-job result on that exact source, and runs every journey itself unless the swept batch ran them ("The swept batch"); release-specific gates still run.
 Ordinary CI starts nothing on a push to `main`: the full check's `linux-checks` lane and its Linux test groups run the same typecheck, lint, build and every unit, integration and probe test, so the five jobs ran them twice (INF-2340, the captain's route "drop-ci-main").

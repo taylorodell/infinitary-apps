@@ -8,6 +8,7 @@ import { runJobNames } from "./helpers/ciJobNames";
 import {
   githubScript,
   hookedClient,
+  jobStarts,
   loadYamlFile,
   read,
   root,
@@ -226,6 +227,166 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     );
     expect(workflowString(gate?.env?.INFINITARY_PHONE_STOP_EARLY ?? "", chosen)).toBe("0");
   });
+
+  // INA-45 part 3: both release operations are off on the fork, but a
+  // skipped wait is not evidence that the batch markers or tests can skip.
+  it.each([
+    [
+      "fork with release history HTTP 404",
+      "fork",
+      "push",
+      "full",
+      "failure",
+      "",
+      "",
+      ["sort", "verify", "startup"],
+    ],
+    [
+      "fork with rolling pause set",
+      "fork",
+      "push",
+      "full",
+      "cancelled",
+      "",
+      "",
+      ["sort", "verify", "startup"],
+    ],
+    [
+      "fork covered batch",
+      "fork",
+      "push",
+      "covered",
+      "failure",
+      "[]",
+      "false",
+      ["sort", "covered"],
+    ],
+    [
+      "fork partial batch missing browser and startup",
+      "fork",
+      "push",
+      "partial",
+      "failure",
+      '["browser"]',
+      "true",
+      ["sort", "partial", "verify", "startup"],
+    ],
+    [
+      "fork partial batch missing only startup",
+      "fork",
+      "push",
+      "partial",
+      "failure",
+      "[]",
+      "true",
+      ["sort", "partial", "startup"],
+    ],
+    ["fork outside merge", "fork", "push", "outside", "failure", "", "", ["sort", "outside"]],
+    [
+      "fork manual check",
+      "fork",
+      "workflow_dispatch",
+      "full",
+      "failure",
+      "",
+      "",
+      ["sort", "verify", "startup"],
+    ],
+    [
+      "release-enabled with release history HTTP 404",
+      "release",
+      "push",
+      "full",
+      "failure",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup"],
+    ],
+    [
+      "release-enabled with no proof from sort",
+      "release",
+      "push",
+      "",
+      "success",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup"],
+    ],
+    [
+      "release-enabled with passed full check",
+      "release",
+      "push",
+      "full",
+      "success",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup", "alpha"],
+    ],
+    [
+      "release-enabled while paused",
+      "release",
+      "push",
+      "full",
+      "cancelled",
+      "",
+      "",
+      ["alpha-wait", "sort"],
+    ],
+    [
+      "release-enabled manual check while paused",
+      "release",
+      "workflow_dispatch",
+      "full",
+      "success",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup"],
+    ],
+  ] as const)(
+    "routes main jobs for %s",
+    (_label, mode, event_name, kind, wait, lanes, startup, expected) => {
+      const main = loadYamlFile(".github/workflows/main.yml") as {
+        jobs: Record<
+          string,
+          { if?: string; needs?: string | string[]; with?: Record<string, string> }
+        >;
+      };
+      const results = new Map<string, string>();
+      const started: string[] = [];
+      for (const [id, job] of Object.entries(main.jobs)) {
+        const dependencies = [job.needs ?? []].flat().map((dependency) => {
+          const result = results.get(dependency);
+          if (!result) throw new Error(`Missing result for ${dependency} before ${id}`);
+          return result;
+        });
+        const contexts = {
+          github: {
+            repository:
+              mode === "fork" ? "taylorodell/infinitary-apps" : "infinitary-labs/infinitary-apps",
+            event_name,
+          },
+          needs: { sort: { outputs: { kind, lanes, startup, batch: "47594742496" } } },
+        };
+        if (
+          !jobStarts(job.if ?? "true", contexts, {
+            success: dependencies.every((result) => result === "success"),
+            failure: dependencies.includes("failure"),
+            cancelled: dependencies.includes("cancelled"),
+            always: true,
+          })
+        ) {
+          results.set(id, "skipped");
+          continue;
+        }
+        started.push(id);
+        results.set(id, id === "alpha-wait" ? wait : id === "outside" ? "cancelled" : "success");
+        if (id === "verify" && kind === "partial") {
+          expect(workflowString(job.with?.lanes ?? "", contexts)).toBe('["browser"]');
+        }
+      }
+      expect(started).toEqual(expected);
+    },
+  );
 
   /**
    * INF-6982, the captain: "make outside PRs not trigger this at all, and
