@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { matchesGlob, resolve } from "node:path";
+import { dirname, join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { batchBase } from "./affected-phone.ts";
 import { checkCommands } from "./check.ts";
@@ -172,7 +172,7 @@ export interface Step {
  * dropped .mjs sources, so a formatting slip in one passed this
  * check and failed the pull request's (INF-3297).
  */
-export function biomeStep(files: string[]): Step | undefined {
+export function biomeStep(files: string[], crlf = false): Step | undefined {
   if (!files.length) return undefined;
   return {
     label: "biome",
@@ -183,9 +183,51 @@ export function biomeStep(files: string[]): Step | undefined {
       "check",
       "--no-errors-on-unmatched",
       "--files-ignore-unknown=true",
+      ...(crlf ? ["--line-ending=crlf"] : []),
       ...files,
     ],
   };
+}
+
+/** A Windows checkout can contain CRLF files beside LF files just written by an editor. */
+export function biomeSteps(files: string[], linted: string[], platform = process.platform): Step[] {
+  const crlf = new Set(platform === "win32" ? linted.filter((file) => readFileSync(file, "utf8").includes("\r\n")) : []);
+  const groups = [files.filter((file) => !crlf.has(file)), [...crlf]];
+  return groups.flatMap((group, index) => {
+    const step = biomeStep(group, index === 1);
+    return step ? lintSteps(step, group.length, platform) : [];
+  });
+}
+
+/** Windows spawn cannot run pnpm's shell shim. Keep file names as separate arguments to Node. */
+export function lintSteps(
+  step: Step,
+  fileCount: number,
+  platform = process.platform,
+  packageManager = process.env.npm_execpath,
+): Step[] {
+  if (platform !== "win32") return [step];
+  const dispatcher = packageManager && /(?:^|[\\/])pnpm\.[cm]?js$/i.test(packageManager)
+    ? packageManager
+    : join(dirname(process.execPath), "node_modules", "corepack", "dist", "pnpm.js");
+  const start = step.args.length - fileCount;
+  const prefix = [dispatcher, ...step.args.slice(0, start)];
+  // Allow for quotes and leave room for pnpm's tool shim under cmd.exe's 8191-character limit.
+  const fixed = [process.execPath, ...prefix].reduce((size, arg) => size + arg.length + 3, 0);
+  const chunks: Step[] = [];
+  let args = [...prefix];
+  let size = fixed;
+  for (const file of step.args.slice(start)) {
+    if (args.length > prefix.length && size + file.length + 3 > 6000) {
+      chunks.push({ label: step.label, command: process.execPath, args });
+      args = [...prefix];
+      size = fixed;
+    }
+    args.push(file);
+    size += file.length + 3;
+  }
+  chunks.push({ label: step.label, command: process.execPath, args });
+  return chunks;
 }
 
 function run(
@@ -302,17 +344,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     );
   }
   const biomeIncludes = JSON.parse(readFileSync("biome.json", "utf8")).files.includes as string[];
-  const needs = checkChangedNeeds(scope, lintedFiles(files, biomeIncludes).length);
+  const linted = lintedFiles(files, biomeIncludes);
+  const needs = checkChangedNeeds(scope, linted.length);
   const place = needs ? await takeHeavyRunPlace("check-changed", { needs, rerun: thisRun() }) : { close() {} };
   try {
     if (scope !== "none") writeCompiledMessages();
     const steps: Step[] = [];
     if (scope === "typecheck") steps.push(TYPECHECK);
     if (scope === "full") {
-      const biome = biomeStep(files);
-      if (biome) steps.push(biome);
-      if (renderer.length)
-        steps.push({
+      steps.push(...biomeSteps(files, linted));
+      if (renderer.length) {
+        const adherence: Step = {
           label: "adherence",
           command: "pnpm",
           args: [
@@ -323,7 +365,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             "--no-config-lookup",
             ...renderer,
           ],
-        });
+        };
+        steps.push(...lintSteps(adherence, renderer.length));
+      }
       for (const args of checkScripts(scripts.check ?? ""))
         steps.push({ label: args.join(" "), command: "node", args });
       // The pull request's first step. It reads commits, so it waits for the
