@@ -53,6 +53,7 @@ export const DESKTOP_BUILD: readonly string[] = [
   "scripts/linux-recipes.ts",
   "scripts/generate-messages.ts",
   "scripts/github-errors.ts",
+  "scripts/text-files.ts",
 ];
 
 /**
