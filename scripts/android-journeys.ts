@@ -190,6 +190,27 @@ async function main() {
     } catch (error) {
       console.log(`emulator postures: ${error}`);
     }
+    const probe = (...args: string[]) => {
+      try {
+        console.log(`probe ${args.join(" ")}:\n${adb(...args)}`);
+      } catch (error) {
+        console.log(`probe ${args.join(" ")}: ${error}`);
+      }
+    };
+    probe("shell", "settings", "get", "global", "display_features");
+    probe("shell", "getprop");
+    probe("shell", "ls", "/system_ext/framework", "/system/framework");
+    probe("shell", "dumpsys", "device_state");
+    probe("shell", "cmd", "device_state", "print-states");
+    probe("shell", "wm", "size");
+    probe("emu", "posture", "1");
+    probe("shell", "sleep", "3");
+    probe("shell", "wm", "size");
+    probe("shell", "dumpsys", "device_state");
+    probe("shell", "dumpsys", "display");
+    probe("emu", "posture", "3");
+    probe("shell", "sleep", "3");
+    probe("shell", "wm", "size");
   }
   const shape = (process.env.ANDROID_SHAPE ?? BASE_SHAPE) as AndroidShape;
   if (shape !== BASE_SHAPE && !(shape in ANDROID_SHAPE_SPECS)) throw new Error(`No emulator shape is named ${shape}`);
