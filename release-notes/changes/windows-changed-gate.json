@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "windows-changed-gate",
+      "reason": "Internal development tooling: make changed-file validation run on Windows without affecting the app."
+    }
+  ]
+}

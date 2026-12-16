@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { build } from "vite";
 import { REPO_ROOT } from "./moduleRunner.ts";
 import { inlineCatalogPlugin } from "./generate-messages.ts";
-import { staleGeneratedFile } from "./github-errors.ts";
+import { sameGeneratedText, staleGeneratedFile } from "./github-errors.ts";
 import { ANDROID_ASSETS, ANDROID_WEBVIEW_TARGET, keepGenerated } from "./phone-android.ts";
 
 /**
@@ -44,7 +44,7 @@ if (process.argv[1] && process.argv[1].endsWith("generate-phone-settings.ts")) {
   const path = join(REPO_ROOT, PHONE_SETTINGS_SCRIPT);
   const script = await phoneSettingsScript();
   if (!process.argv.includes("--check")) writeFileSync(path, script);
-  else if (readFileSync(path, "utf8") !== script)
+  else if (!sameGeneratedText(readFileSync(path, "utf8"), script))
     throw staleGeneratedFile(PHONE_SETTINGS_SCRIPT, "node scripts/generate-phone-settings.ts");
   keepGenerated(ANDROID_SETTINGS_SCRIPT, await phoneSettingsScript(ANDROID_WEBVIEW_TARGET), "node scripts/generate-phone-settings.ts");
 }

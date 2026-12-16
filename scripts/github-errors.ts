@@ -59,6 +59,15 @@ export function printErrors(
  * as before and GitHub's summary names the file and the command that
  * refreshes it.
  */
+/** Generated text is the same on either side of a Windows CRLF checkout. */
+export function sameGeneratedText(left: string, right: string): boolean {
+  return left.replaceAll(/\r\n?/g, "\n") === right.replaceAll(/\r\n?/g, "\n");
+}
+
+export function sameGeneratedBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return sameGeneratedText(Buffer.from(left).toString("utf8"), Buffer.from(right).toString("utf8"));
+}
+
 export function staleGeneratedFile(file: string, command: string, env: Env = process.env): Error {
   const problem = `${file}: out of step with its generator; run ${command} and commit the result`;
   console.error(errorLine(problem, { title: "Generated file out of step" }, env));

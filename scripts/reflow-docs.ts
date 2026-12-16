@@ -131,7 +131,8 @@ function leadingSpaces(line: string): number {
 
 /** The same Markdown with every paragraph and list item at one sentence per line. */
 export function reflowMarkdown(markdown: string): string {
-  const lines = markdown.split("\n");
+  const ending = markdown.includes("\r\n") ? "\r\n" : "\n";
+  const lines = markdown.split(/\r?\n/);
   const out: string[] = [];
   let run: Run | null = null;
   let fence: { mark: string; length: number } | null = null;
@@ -240,7 +241,7 @@ export function reflowMarkdown(markdown: string): string {
     run = { lines: [line], prefix: lead, indent: lead };
   }
   flush();
-  return out.join("\n");
+  return out.join(ending);
 }
 
 function main(args: string[]): number {

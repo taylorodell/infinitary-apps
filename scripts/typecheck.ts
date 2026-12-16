@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -15,6 +16,15 @@ export function checkerPackage(platform: string = process.platform, arch: string
   )
     ? "tsrs"
     : "@tsrs/wasm";
+}
+
+/** One checker instance per top-level reference keeps the portable engine below its fixed memory limit. */
+export function portableBuildArgs(cwd: string, args: readonly string[]): string[][] {
+  const config = JSON.parse(readFileSync(join(cwd, "tsconfig.json"), "utf8")) as {
+    references?: { path: string }[];
+  };
+  const projects = config.references?.map(({ path }) => path) ?? [];
+  return projects.length ? projects.map((project) => ["-p", project, ...args]) : [["-b", ...args]];
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -35,9 +45,28 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const manifest = require(manifestPath) as { bin: Record<string, string> };
   const bin = manifest.bin[name === "tsrs" ? "tsrs" : "tsrs-wasm"];
   if (!bin) throw new Error(`${name} has no checker command`);
-  // The root has no files: build mode must visit all referenced projects.
-  process.argv.splice(2, 0, "-b");
-  // Run the package's own launcher in this process. It owns exit codes/signals;
-  // a missing binary, diagnostic or crash never selects a second checker.
-  await import(pathToFileURL(join(dirname(manifestPath), bin)).href);
+  const args = process.argv.slice(2);
+  if (name === "@tsrs/wasm") {
+    const { tsc } = (await import(
+      pathToFileURL(join(dirname(manifestPath), "node.js")).href
+    )) as typeof import("@tsrs/wasm");
+    for (const invocation of portableBuildArgs(process.cwd(), args)) {
+      const result = await tsc(invocation, {
+        env: process.env,
+        tty: !!process.stdout.isTTY,
+        stdout: "inherit",
+        stderr: "inherit",
+      });
+      if (result.exitCode !== 0) {
+        process.exitCode = result.exitCode;
+        break;
+      }
+    }
+  } else {
+    // The root has no files: build mode must visit all referenced projects.
+    process.argv.splice(2, 0, "-b");
+    // Run the package's own launcher in this process. It owns exit codes/signals;
+    // a missing binary, diagnostic or crash never selects a second checker.
+    await import(pathToFileURL(join(dirname(manifestPath), bin)).href);
+  }
 }

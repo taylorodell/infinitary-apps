@@ -57,7 +57,7 @@ import {
   PSEUDO_LANGUAGES,
   SOURCE_LANGUAGE,
 } from "../src/shared/i18n/languages.ts";
-import { printErrors } from "./github-errors.ts";
+import { printErrors, sameGeneratedText } from "./github-errors.ts";
 import { ANDROID_APP_FIXTURES, ANDROID_KIT, ANDROID_KIT_RESOURCES, ANDROID_RES, ktName } from "./phone-android.ts";
 
 export const CATALOG_DIR = "src/shared/i18n/messages";
@@ -1095,7 +1095,7 @@ export function layoutProblems(files: CatalogFiles, strays: string[] = []): stri
       const strangers = Object.keys(entries ?? {}).filter((id) => areaOf(id) !== area);
       for (const id of strangers)
         problems.push(`${file}: ${id} belongs in ${catalogFile(tag, id)}; run node scripts/generate-messages.ts`);
-      if (!strangers.length && wanted[area] !== text)
+      if (!strangers.length && !sameGeneratedText(wanted[area] ?? "", text))
         problems.push(
           `${file}: keep its messages in name order, as the compiler writes them; run node scripts/generate-messages.ts`,
         );
@@ -1124,7 +1124,8 @@ function termOf(row: string): string {
  * changes that add different terms write different lines.
  */
 export function sortedGlossary(text: string): string {
-  const lines = text.split("\n");
+  const ending = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
   const header = lines.findIndex((line, at) => line.startsWith("|") && /^\|\s*-/.test(lines[at + 1] ?? ""));
   if (header === -1) return text;
   const start = header + 2;
@@ -1133,7 +1134,7 @@ export function sortedGlossary(text: string): string {
   const rows = lines
     .slice(start, end)
     .sort((a, b) => byName(termOf(a), termOf(b)) || byName(a, b));
-  return [...lines.slice(0, start), ...rows, ...lines.slice(end)].join("\n");
+  return [...lines.slice(0, start), ...rows, ...lines.slice(end)].join(ending);
 }
 
 export function readGlossaries(root = "."): Record<string, string> {
@@ -1149,7 +1150,7 @@ export function readGlossaries(root = "."): Record<string, string> {
 
 export function glossaryProblems(glossaries: Record<string, string>): string[] {
   return Object.entries(glossaries)
-    .filter(([, text]) => sortedGlossary(text) !== text)
+    .filter(([, text]) => !sameGeneratedText(sortedGlossary(text), text))
     .map(
       ([path]) =>
         `${path}: keep the Terms rows in name order by their English term; run node scripts/generate-messages.ts`,
@@ -1163,7 +1164,7 @@ export function glossaryProblems(glossaries: Record<string, string>): string[] {
  */
 function writeIfChanged(path: string, text: string): void {
   try {
-    if (readFileSync(path, "utf8") === text) return;
+    if (sameGeneratedText(readFileSync(path, "utf8"), text)) return;
   } catch {}
   mkdirSync(dirname(path), { recursive: true });
   const partial = `${path}.${process.pid}.partial`;
@@ -1190,13 +1191,16 @@ export function writeCompiledMessages(root = "."): void {
  * word them in their document's language at once, with nothing to load.
  */
 export function inlineCatalogPlugin(root: string): { name: string; enforce: "pre"; load(id: string): string | undefined } {
-  const compiled = join(root, COMPILED_PATH);
+  const compiled = join(root, COMPILED_PATH).replaceAll("\\", "/");
   let inline: string | undefined;
   return {
     name: "inline-catalog",
     enforce: "pre",
     load(id) {
-      if (id.split("?")[0] !== compiled) return undefined;
+      const [path, query] = id.split("?", 2);
+      if (query === "raw" && path?.endsWith(".css"))
+        return `export default ${JSON.stringify(readFileSync(path, "utf8").replaceAll(/\r\n?/g, "\n"))}`;
+      if (path?.replaceAll("\\", "/") !== compiled) return undefined;
       inline ??= compileCatalogs(readCatalogs(root)).inline;
       return inline;
     },
@@ -1324,7 +1328,8 @@ async function main(): Promise<void> {
         try {
           current = readFileSync(path, "utf8");
         } catch {}
-        if (current !== text) problems.push(`${path} is out of step; run node scripts/generate-messages.ts`);
+        if (!sameGeneratedText(current, text))
+          problems.push(`${path} is out of step; run node scripts/generate-messages.ts`);
       } else if (!problems.length) {
         writeIfChanged(path, text);
       }

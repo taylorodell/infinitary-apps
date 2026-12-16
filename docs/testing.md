@@ -215,6 +215,7 @@ Local, pull-request, main and release verification use this one command; there i
 The selector reads the pinned package's published platform list: native on Apple silicon and Linux x64/ARM64 (the native launcher selects GNU or musl), portable `@tsrs/wasm` elsewhere, including Intel macOS.
 Selection never depends on whether a binary is installed or a check passed: a missing native binary, diagnostic or crash fails the gate without retrying another engine.
 Both engines are exact development-dependency pins; the portable checker runs single-threaded with its own 4 GiB linear-memory limit, not the old Node heap flag.
+It checks each top-level referenced project independently with project mode, so build-mode state cannot accumulate across projects in the portable checker.
 TypeScript remains a runtime library for panel compilation, generated types and lint/test consumers, not a backup project-check command.
 
 The three configurations keep their source lists and checking options; aliases use explicit relative targets without `baseUrl`.

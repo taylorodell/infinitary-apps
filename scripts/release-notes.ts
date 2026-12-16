@@ -132,6 +132,10 @@ const NOTES_DIR = "release-notes";
 
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
+export function releaseFileBytes(path: string): Buffer {
+  return Buffer.from(readFileSync(path, "utf8").replaceAll("\r\n", "\n"));
+}
+
 /** One change in a range; `brought` is an outside pull request's own commits. */
 type Change = { sha: string; subject: string; brought?: string[] };
 
@@ -372,6 +376,12 @@ function jsonFiles(dir: string): string[] {
     .map((name) => join(dir, name));
 }
 
+export function releaseLedgerPath(folder: "changes" | "history" | "releases", absolute: string): string {
+  const name = absolute.replaceAll("\\", "/").split("/").pop();
+  if (!name) throw new Error(`Release-note file has no name: ${absolute}`);
+  return `${NOTES_DIR}/${folder}/${name}`;
+}
+
 function load(repo: { root: string }): Loaded {
   const problems: string[] = [];
   const read = (absolute: string): unknown => {
@@ -388,7 +398,7 @@ function load(repo: { root: string }): Loaded {
     ["history", false],
   ] as const) {
     for (const absolute of jsonFiles(join(repo.root, NOTES_DIR, folder))) {
-      const path = `${NOTES_DIR}/${folder}/${absolute.split("/").pop()}`;
+      const path = releaseLedgerPath(folder, absolute);
       const value = read(absolute);
       if (value === undefined) continue;
       const parsed = parseNoteFile(value, path);
@@ -399,7 +409,7 @@ function load(repo: { root: string }): Loaded {
   const manifests: Loaded["manifests"] = [];
   const hashes = new Map<string, string>();
   for (const absolute of jsonFiles(join(repo.root, NOTES_DIR, "releases"))) {
-    const path = `${NOTES_DIR}/releases/${absolute.split("/").pop()}`;
+    const path = releaseLedgerPath("releases", absolute);
     const value = read(absolute);
     if (value === undefined) continue;
     const parsed = parseManifest(value, path);
@@ -408,7 +418,7 @@ function load(repo: { root: string }): Loaded {
       if (path !== `${NOTES_DIR}/releases/${parsed.manifest.version}.json`)
         problems.push(`${path}: a manifest is named for its version`);
       manifests.push({ path, manifest: parsed.manifest });
-      hashes.set(parsed.manifest.version, sha256(readFileSync(absolute)));
+      hashes.set(parsed.manifest.version, sha256(releaseFileBytes(absolute)));
     }
   }
   let archive: ReleaseArchive | null = null;

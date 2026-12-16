@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { matchesGlob, resolve } from "node:path";
+import { dirname, join, matchesGlob, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { batchBase } from "./affected-phone.ts";
 import { checkCommands } from "./check.ts";
@@ -165,6 +165,35 @@ export interface Step {
   args: string[];
 }
 
+/** Leave room below cmd.exe's 8 KiB command-line limit used by package shims. */
+const WINDOWS_STEP_TEXT_LIMIT = 6_000;
+
+export function splitStepFiles(step: Step, fixedArgs: number, platform = process.platform): Step[] {
+  if (platform !== "win32") return [step];
+  const fixed = step.args.slice(0, fixedArgs);
+  const chunks: string[][] = [];
+  let chunk: string[] = [];
+  let length = portableStep(step, platform).command.length + fixed.join(" ").length;
+  for (const file of step.args.slice(fixedArgs)) {
+    const next = length + file.length + 1;
+    if (chunk.length && next > WINDOWS_STEP_TEXT_LIMIT) {
+      chunks.push(chunk);
+      chunk = [];
+      length = portableStep(step, platform).command.length + fixed.join(" ").length;
+    }
+    chunk.push(file);
+    length += file.length + 1;
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks.length > 1
+    ? chunks.map((files, index) => ({
+        ...step,
+        label: `${step.label} ${index + 1}/${chunks.length}`,
+        args: [...fixed, ...files],
+      }))
+    : [step];
+}
+
 /**
  * Biome on every changed file, so Biome's own configuration picks which of
  * them it checks, as it does for the whole-project Biome in `pnpm check`: its
@@ -188,12 +217,28 @@ export function biomeStep(files: string[]): Step | undefined {
   };
 }
 
+/** Windows cannot execute pnpm's shell shim through spawn without a host shell. */
+export function portableStep(
+  step: Step,
+  platform = process.platform,
+  node = process.execPath,
+  packageManager = process.env.npm_execpath,
+): Step {
+  if (step.command !== "pnpm" || platform !== "win32") return step;
+  const dispatcher =
+    packageManager && /pnpm(?:\.(?:cjs|js))?$/i.test(packageManager)
+      ? packageManager
+      : join(dirname(node), "node_modules", "corepack", "dist", "pnpm.js");
+  return { ...step, command: node, args: [dispatcher, ...step.args] };
+}
+
 function run(
   step: Step,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ step: Step; ok: boolean; output: string }> {
+  const launch = portableStep(step);
   return new Promise((done) => {
-    const child = spawn(step.command, step.args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(launch.command, launch.args, { env, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     child.stdout.on("data", (chunk) => {
       output += chunk;
@@ -310,9 +355,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (scope === "typecheck") steps.push(TYPECHECK);
     if (scope === "full") {
       const biome = biomeStep(files);
-      if (biome) steps.push(biome);
-      if (renderer.length)
-        steps.push({
+      if (biome) steps.push(...splitStepFiles(biome, 5));
+      if (renderer.length) {
+        const adherence: Step = {
           label: "adherence",
           command: "pnpm",
           args: [
@@ -323,7 +368,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             "--no-config-lookup",
             ...renderer,
           ],
-        });
+        };
+        steps.push(...splitStepFiles(adherence, 5));
+      }
       for (const args of checkScripts(scripts.check ?? ""))
         steps.push({ label: args.join(" "), command: "node", args });
       // The pull request's first step. It reads commits, so it waits for the
