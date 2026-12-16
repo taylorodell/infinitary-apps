@@ -198,16 +198,21 @@ async function main() {
       }
     };
     probe("root");
-    probe("shell", "ls", "-l", "/data/vendor/");
-    probe("shell", "cat", "/data/vendor/device_state_configuration.xml");
-    const xml = adb("shell", "cat", "/data/vendor/device_state_configuration.xml")
+    probe("shell", "sh", "-c", "find / -name 'device_state_configuration.xml' 2>/dev/null; ls -l /data/system/devicestate /vendor/etc/devicestate 2>&1");
+    const found = adb("shell", "sh", "-c", "find / -name 'device_state_configuration.xml' 2>/dev/null").trim().split("\n").filter(Boolean);
+    console.log(`found: ${found.join(", ")}`);
+    const source = found[0] ? adb("shell", "cat", found[0]) : adb("shell", "getprop", "ro.boot.qemu.device_state");
+    const xml = source
       .replace("<identifier>1</identifier>", "<identifier>0</identifier>")
       .replace("<identifier>2</identifier>", "<identifier>1</identifier>")
       .replace("<identifier>3</identifier>", "<identifier>2</identifier>");
     const local = join(tmpdir(), "device_state_configuration.xml");
     writeFileSync(local, xml);
-    probe("push", local, "/data/vendor/device_state_configuration.xml");
-    probe("shell", "cat", "/data/vendor/device_state_configuration.xml");
+    probe("shell", "mkdir", "-p", "/data/system/devicestate");
+    probe("push", local, "/data/system/devicestate/device_state_configuration.xml");
+    for (const each of found) if (each.startsWith("/data/")) probe("push", local, each);
+    probe("shell", "chmod", "644", "/data/system/devicestate/device_state_configuration.xml");
+    probe("shell", "sh", "-c", "head -c 400 /data/system/devicestate/device_state_configuration.xml");
     probe("shell", "stop");
     probe("shell", "start");
     for (let waited = 0; waited < 120_000; waited += 2000) {
