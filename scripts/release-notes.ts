@@ -361,7 +361,7 @@ type Loaded = {
   files: LedgerFile[];
   manifests: { path: string; manifest: ReleaseManifest }[];
   archive: ReleaseArchive | null;
-  /** Each manifest file's SHA-256, by version. */
+  /** SHA-256 of each manifest after converting CRLF to LF, by version. */
   hashes: Map<string, string>;
 };
 

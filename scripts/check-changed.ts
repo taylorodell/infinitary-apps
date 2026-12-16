@@ -199,7 +199,7 @@ export function biomeSteps(files: string[], linted: string[], platform = process
   });
 }
 
-/** Windows spawn cannot run pnpm's shell shim. Keep file names as separate arguments to Node. */
+/** Windows spawn can run standalone pnpm or Node, but not pnpm's shell shim. */
 export function lintSteps(
   step: Step,
   fileCount: number,
@@ -207,26 +207,31 @@ export function lintSteps(
   packageManager = process.env.npm_execpath,
 ): Step[] {
   if (platform !== "win32") return [step];
-  const dispatcher = packageManager && /(?:^|[\\/])pnpm\.[cm]?js$/i.test(packageManager)
-    ? packageManager
-    : join(dirname(process.execPath), "node_modules", "corepack", "dist", "pnpm.js");
+  const standalone = packageManager && /(?:^|[\\/])pnpm\.exe$/i.test(packageManager);
+  const command = standalone ? packageManager : process.execPath;
   const start = step.args.length - fileCount;
-  const prefix = [dispatcher, ...step.args.slice(0, start)];
+  const prefix = step.args.slice(0, start);
+  if (!standalone) {
+    const dispatcher = packageManager && /(?:^|[\\/])pnpm\.[cm]?js$/i.test(packageManager)
+      ? packageManager
+      : join(dirname(process.execPath), "node_modules", "corepack", "dist", "pnpm.js");
+    prefix.unshift(dispatcher);
+  }
   // Allow for quotes and leave room for pnpm's tool shim under cmd.exe's 8191-character limit.
-  const fixed = [process.execPath, ...prefix].reduce((size, arg) => size + arg.length + 3, 0);
+  const fixed = [command, ...prefix].reduce((size, arg) => size + arg.length + 3, 0);
   const chunks: Step[] = [];
   let args = [...prefix];
   let size = fixed;
   for (const file of step.args.slice(start)) {
     if (args.length > prefix.length && size + file.length + 3 > 6000) {
-      chunks.push({ label: step.label, command: process.execPath, args });
+      chunks.push({ label: step.label, command, args });
       args = [...prefix];
       size = fixed;
     }
     args.push(file);
     size += file.length + 3;
   }
-  chunks.push({ label: step.label, command: process.execPath, args });
+  chunks.push({ label: step.label, command, args });
   return chunks;
 }
 

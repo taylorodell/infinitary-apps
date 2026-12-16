@@ -29,6 +29,28 @@ describe("the changed gate on Windows", () => {
     expect(lintSteps(biome, files.length, "linux")).toEqual([biome]);
   });
 
+  it("keeps the standalone pnpm executable for Biome and adherence without Corepack", () => {
+    const exe = String.raw`C:\Program Files\pnpm\pnpm.exe`;
+    const file = "src/renderer/src/app/cardActions.ts";
+    const biome = biomeStep([file]);
+    if (!biome) throw new Error("No Biome step");
+    const adherence = {
+      label: "adherence",
+      command: "pnpm",
+      args: [
+        "exec",
+        "eslint",
+        "--config",
+        "eslint.adherence.config.mjs",
+        "--no-config-lookup",
+        file,
+      ],
+    };
+    for (const step of [biome, adherence]) {
+      expect(lintSteps(step, 1, "win32", exe)).toEqual([{ ...step, command: exe }]);
+    }
+  });
+
   it("formats CRLF and newly written LF sources separately without dropping other paths", () => {
     const dir = scratchDir("infinitary-biome-");
     const crlf = join(dir, "card-leave.test.ts");
@@ -53,10 +75,9 @@ describe("the changed gate on Windows", () => {
   it("embeds raw CSS as LF text before Vite escapes line endings in JavaScript", () => {
     const root = scratchDir("infinitary-raw-css-");
     const file = join(root, "spacing.css");
-    const css = windowsText("src/renderer/src/design/tokens/spacing.css");
-    writeFileSync(file, css);
+    writeFileSync(file, ":root {\r\n  --space-1: 4px;\r\n  --space-2: 8px;\r\n}\r\n");
     expect(normalizedRawImportsPlugin().load(`${file}?raw`)).toBe(
-      `export default ${JSON.stringify(css.replaceAll("\r\n", "\n"))}`,
+      'export default ":root {\\n  --space-1: 4px;\\n  --space-2: 8px;\\n}\\n"',
     );
   });
 });
