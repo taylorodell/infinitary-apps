@@ -25,5 +25,5 @@ The overflow job `130197735864` (23:15:05–23:17:47 UTC) is the report's job; i
 `runs` holds two entries of the batch workflow's run list from the same hour: an outside contributor's pull request, its owner renamed `contributor`, and the passing run.
 `hosted-request.json` lists the 177 journeys journey request run [47068477973](https://github.com/infinitary-labs/infinitary-apps/actions/runs/47068477973) named, read from its `journey-placement` artifact; its serial part ran 49 minutes beside four parallel parts of 9 to 11.
 
-`fork-workflow-inventory.json` projects the public fork's [Actions workflow inventory](https://api.github.com/repos/taylorodell/infinitary-apps/actions/workflows?per_page=100) for INA-45 to `total_count` and all workflow paths: batch is registered, verify and journeys are not.
+`fork-workflow-inventory.json` projects a fork's `GET /repos/{owner}/{repo}/actions/workflows?per_page=100` response to `total_count` and all workflow paths: batch is registered, verify and journeys are not.
 The chooser contract varies registration and availability independently of the recorded journey selection and timing observations.

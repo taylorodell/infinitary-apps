@@ -750,6 +750,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       | "incomplete"
       | "forbidden"
       | "unavailable"
+      | "run-list unavailable"
       | "unknown" = "populated",
   ) => {
     const journeys = loadYamlFile(".github/workflows/journeys.yml") as {
@@ -774,6 +775,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const listWorkflowRuns = async ({ workflow_id }: Record<string, unknown>) => {
       reads.push(workflow_id);
       if (history === "unknown") throw httpError(404);
+      if (history === "run-list unavailable") throw httpError(502);
       const workflow_runs =
         history === "populated" && workflow_id === "batch-pull-request.yml" ? runs : [];
       return { data: { total_count: workflow_runs.length, workflow_runs } };
@@ -937,7 +939,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     expect(serial(hosted)).toBeGreaterThan(serial(pc));
   });
 
-  // INA-45 part 2: timing history is optional, a bad read is not an absent workflow.
+  // Only a complete inventory can establish that an optional source is absent.
   it("places the same files and Mac round with absent or empty timing sources", async () => {
     const absent = await chooseHosted({}, undefined, "absent");
     const empty = await chooseHosted({}, undefined, "empty");
@@ -964,6 +966,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
   it.each([
     ["forbidden", "HTTP 403"],
     ["unavailable", "HTTP 502"],
+    ["run-list unavailable", "HTTP 502"],
     ["unknown", "HTTP 404"],
     ["incomplete", "Incomplete optional timing workflow inventory"],
   ] as const)("rejects %s history reads without placing journeys", async (history, error) => {
