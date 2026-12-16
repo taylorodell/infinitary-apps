@@ -21,7 +21,7 @@
  * the times `scripts/android-part-times.json` keeps.
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -197,26 +197,34 @@ async function main() {
         console.log(`probe ${args.join(" ")}: ${error}`);
       }
     };
-    probe("shell", "settings", "get", "global", "display_features");
-    probe("shell", "cmd", "overlay", "lookup", "android", "android:array/config_device_state_postures");
-    probe("shell", "cmd", "overlay", "lookup", "android", "android:array/config_foldedDeviceStates");
-    probe("shell", "cmd", "overlay", "lookup", "android", "android:string/config_display_features");
-    probe("shell", "cmd", "overlay", "list", "android");
-    probe("shell", "getprop", "ro.build.fingerprint");
     probe("root");
-    probe("shell", "id");
-    probe("shell", "ls", "/system_ext/framework", "/system/framework");
+    probe("shell", "ls", "-l", "/data/vendor/");
+    probe("shell", "cat", "/data/vendor/device_state_configuration.xml");
+    const xml = adb("shell", "cat", "/data/vendor/device_state_configuration.xml")
+      .replace("<identifier>1</identifier>", "<identifier>0</identifier>")
+      .replace("<identifier>2</identifier>", "<identifier>1</identifier>")
+      .replace("<identifier>3</identifier>", "<identifier>2</identifier>");
+    const local = join(tmpdir(), "device_state_configuration.xml");
+    writeFileSync(local, xml);
+    probe("push", local, "/data/vendor/device_state_configuration.xml");
+    probe("shell", "cat", "/data/vendor/device_state_configuration.xml");
+    probe("shell", "stop");
+    probe("shell", "start");
+    for (let waited = 0; waited < 120_000; waited += 2000) {
+      await sleep(2000);
+      try {
+        if (adb("shell", "getprop", "sys.boot_completed").trim() === "1" && adb("shell", "dumpsys", "device_state").includes("mCommittedState=Optional[")) break;
+      } catch {}
+    }
+    await sleep(10_000);
     probe("shell", "dumpsys", "device_state");
-    probe("shell", "cmd", "device_state", "print-states");
     probe("shell", "wm", "size");
-    probe("emu", "posture", "1");
-    probe("shell", "sleep", "3");
-    probe("shell", "wm", "size");
-    probe("shell", "dumpsys", "device_state");
-    probe("shell", "dumpsys", "display");
-    probe("emu", "posture", "3");
-    probe("shell", "sleep", "3");
-    probe("shell", "wm", "size");
+    for (const pose of ["1", "2", "3"]) {
+      probe("emu", "posture", pose);
+      await sleep(4000);
+      probe("shell", "wm", "size");
+      probe("shell", "sh", "-c", "dumpsys device_state | grep mCommittedState; dumpsys display | grep -E 'mViewports|logicalWidth|DisplayDeviceInfo|mCurrentLayout|mDeviceState' | head -20");
+    }
   }
   const shape = (process.env.ANDROID_SHAPE ?? BASE_SHAPE) as AndroidShape;
   if (shape !== BASE_SHAPE && !(shape in ANDROID_SHAPE_SPECS)) throw new Error(`No emulator shape is named ${shape}`);
