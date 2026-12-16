@@ -198,8 +198,8 @@ async function main() {
       }
     };
     probe("root");
-    probe("shell", "sh", "-c", "find / -name 'device_state_configuration.xml' 2>/dev/null; ls -l /data/system/devicestate /vendor/etc/devicestate 2>&1");
-    const found = adb("shell", "sh", "-c", "find / -name 'device_state_configuration.xml' 2>/dev/null").trim().split("\n").filter(Boolean);
+    probe("shell", "find / -xdev -name device_state_configuration.xml 2>/dev/null; find /vendor /system /system_ext /product /odm /data -name device_state_configuration.xml 2>/dev/null; ls -l /data/system/devicestate /vendor/etc/devicestate 2>&1; true");
+    const found = adb("shell", "find /vendor /system /system_ext /product /odm /data -name device_state_configuration.xml 2>/dev/null; true").trim().split("\n").filter(Boolean);
     console.log(`found: ${found.join(", ")}`);
     const source = found[0] ? adb("shell", "cat", found[0]) : adb("shell", "getprop", "ro.boot.qemu.device_state");
     const xml = source
@@ -212,7 +212,7 @@ async function main() {
     probe("push", local, "/data/system/devicestate/device_state_configuration.xml");
     for (const each of found) if (each.startsWith("/data/")) probe("push", local, each);
     probe("shell", "chmod", "644", "/data/system/devicestate/device_state_configuration.xml");
-    probe("shell", "sh", "-c", "head -c 400 /data/system/devicestate/device_state_configuration.xml");
+    probe("shell", "head -c 400 /data/system/devicestate/device_state_configuration.xml");
     probe("shell", "stop");
     probe("shell", "start");
     for (let waited = 0; waited < 120_000; waited += 2000) {
@@ -228,7 +228,7 @@ async function main() {
       probe("emu", "posture", pose);
       await sleep(4000);
       probe("shell", "wm", "size");
-      probe("shell", "sh", "-c", "dumpsys device_state | grep mCommittedState; dumpsys display | grep -E 'mViewports|logicalWidth|DisplayDeviceInfo|mCurrentLayout|mDeviceState' | head -20");
+      probe("shell", "dumpsys device_state | grep mCommittedState; dumpsys display | grep -E 'mViewports|logicalWidth|DisplayDeviceInfo|mCurrentLayout|mDeviceState' | head -20; true");
     }
   }
   const shape = (process.env.ANDROID_SHAPE ?? BASE_SHAPE) as AndroidShape;
