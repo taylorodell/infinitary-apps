@@ -19,18 +19,19 @@
  * at the same version, so rerunning it would only roll the same tests again.
  * Otherwise such a batch partly covers its push: main's check reruns only the
  * lanes main's full check runs that the run did not pass on its first try,
- * and the alpha reruns only the journey lanes it did not pass on its first
- * try (scripts/check-lanes.mjs); every lane the run passed on its first try
+ * and an alpha in release-enabled mode reruns only the journey lanes it did
+ * not pass on its first try (scripts/check-lanes.mjs); every first-try lane
  * passed on exactly these files with no confirm or retry standing in.
  * Each sort says why in one sentence, which main's run writes to its summary.
  *
  * A push that merged an outside contributor's pull request is left to the
  * next batch (INF-6982, the captain: "make outside PRs not trigger this at
  * all, and simply ride my next alpha cut from my batches"): main's check
- * stops itself with no alpha, and the next batch, combined on top of main,
- * checks the change and its alpha ships it. That holds only while the commit
- * before it is accounted for, so a batch whose own main run the queue
- * dropped still gets a full check and an alpha.
+ * stops itself with no alpha. The next batch, combined on top of main,
+ * checks the change and, in release-enabled mode, its alpha ships it. That
+ * holds only while the commit before it is accounted for, so a batch whose
+ * own main run the queue dropped still gets a full check, with an alpha
+ * only in release-enabled mode.
  */
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
