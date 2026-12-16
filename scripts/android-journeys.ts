@@ -198,7 +198,13 @@ async function main() {
       }
     };
     probe("shell", "settings", "get", "global", "display_features");
-    probe("shell", "getprop");
+    probe("shell", "cmd", "overlay", "lookup", "android", "android:array/config_device_state_postures");
+    probe("shell", "cmd", "overlay", "lookup", "android", "android:array/config_foldedDeviceStates");
+    probe("shell", "cmd", "overlay", "lookup", "android", "android:string/config_display_features");
+    probe("shell", "cmd", "overlay", "list", "android");
+    probe("shell", "getprop", "ro.build.fingerprint");
+    probe("root");
+    probe("shell", "id");
     probe("shell", "ls", "/system_ext/framework", "/system/framework");
     probe("shell", "dumpsys", "device_state");
     probe("shell", "cmd", "device_state", "print-states");
