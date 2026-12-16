@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changedPaths, PROBE_FILES } from "./affected-probes.ts";
 import { ownHoldPayload, passHold, takeHeavyRunPlace, thisRun, vitestRunNeeds } from "./heavy-run-place.ts";
@@ -15,6 +15,7 @@ import {
   readShardTimings,
   type ShardTimings,
 } from "./shard-balance.ts";
+import { normalizePathSeparators as unitPath } from "./text-files.ts";
 import { directUnitReach, unitFiles, VITEST_FILE } from "./unit-reach.ts";
 import {
   narrowToPass,
@@ -153,8 +154,10 @@ export function unreported(
   report: { testResults?: { name: string }[] } | undefined,
   root = ROOT,
 ): string[] {
-  const ran = new Set((report?.testResults ?? []).map((result) => relative(root, result.name)));
-  return files.filter((file) => !ran.has(file));
+  const ran = new Set(
+    (report?.testResults ?? []).map((result) => unitPath(relative(root, result.name))),
+  );
+  return files.filter((file) => !ran.has(unitPath(file)));
 }
 
 /**
@@ -337,7 +340,10 @@ export function selectRepeats(
   changed: readonly string[],
   exists: (path: string) => boolean = (path) => existsSync(join(ROOT, path)),
 ): Selection {
-  const files = changed.filter((path) => VITEST_FILE.test(path) && exists(path)).toSorted();
+  const files = changed
+    .map(unitPath)
+    .filter((path) => VITEST_FILE.test(path) && exists(path))
+    .toSorted();
   const mac = new Set<string>(MAC_UNIT_FILES);
   return {
     repeat: files,
@@ -521,6 +527,27 @@ function sincePassLines({ repeat, once, onMac }: LocalSelection, whole: LocalSel
   return lines;
 }
 
+/** Windows cannot spawn a .cmd shim directly. Keep test paths out of the shell. */
+export function pnpmRound(
+  args: string[],
+  platform = process.platform,
+  manager = process.env.npm_execpath,
+): [string, string[]] {
+  if (platform !== "win32") return ["pnpm", args];
+  if (manager && /(?:^|[\\/])pnpm\.exe$/i.test(manager)) return [manager, args];
+  if (manager && /(?:^|[\\/])pnpm\.[cm]?js$/i.test(manager)) return [process.execPath, [manager, ...args]];
+  // Direct node invocation has no npm_execpath. Node 24 ships Corepack even before its shims are enabled.
+  const corepack = join(dirname(process.execPath), "node_modules", "corepack", "dist", "pnpm.js");
+  return existsSync(corepack) ? [process.execPath, [corepack, ...args]] : ["pnpm.exe", args];
+}
+
+function runRound(args: string[], env = process.env): number | null {
+  const [program, words] = pnpmRound(args);
+  const child = spawnSync(program, words, { cwd: ROOT, stdio: "inherit", env });
+  if (child.error) console.error(child.error.message);
+  return child.status;
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const value = (flag: string, fallback: string) => {
@@ -607,11 +634,7 @@ async function main(): Promise<void> {
       );
     report(lines);
     if (!args.includes("--run")) return;
-    process.exitCode = runLinuxReach(
-      mine,
-      (command) => spawnSync("pnpm", command, { cwd: ROOT, stdio: "inherit" }).status,
-      report,
-    );
+    process.exitCode = runLinuxReach(mine, (command) => runRound(command), report);
     return;
   }
   const whole = selectLocalUnits(changed);
@@ -652,7 +675,7 @@ async function main(): Promise<void> {
     process.exitCode = runKeepingPass(
       selection,
       shard,
-      (command) => spawnSync("pnpm", command, { cwd: ROOT, stdio: "inherit", env: childEnv }).status,
+      (command) => runRound(command, childEnv),
       report,
       keep,
       effectiveWorkers,
