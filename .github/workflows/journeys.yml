@@ -288,6 +288,44 @@ jobs:
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - id: timing-inventory
+        name: Find registered optional timing workflows
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          retries: 3
+          script: |
+            const paths = new Set();
+            const perPage = 100;
+            let total;
+            for (let page = 1; ; page++) {
+              const {data} = await github.rest.actions.listRepoWorkflows({
+                ...context.repo, per_page: perPage, page
+              });
+              const {total_count: count, workflows} = data;
+              if (!Number.isSafeInteger(count) || count < 0 || (total !== undefined && count !== total) ||
+                  !Array.isArray(workflows) || workflows.length !== Math.min(perPage, count - paths.size)) {
+                throw new Error('Incomplete optional timing workflow inventory');
+              }
+              total = count;
+              for (const {path} of workflows) {
+                if (typeof path !== 'string' || !path || paths.has(path)) {
+                  throw new Error('Unusable optional timing workflow inventory');
+                }
+                paths.add(path);
+              }
+              if (paths.size === total) break;
+            }
+            for (const [key, workflow] of Object.entries({
+              verify: 'verify.yml', journeys: 'journeys.yml', batch: 'batch-pull-request.yml'
+            })) {
+              const present = paths.has(`.github/workflows/${workflow}`);
+              core.setOutput(key, present);
+              if (!present) {
+                const message = `${workflow} is not registered in this repository: using conservative placement where its timings are missing.`;
+                core.notice(message);
+                await core.summary.addRaw(`${message}\n`).write();
+              }
+            }
       # INF-850: GitHub's search by result has answered no verify.yml run
       # while its plain list held passing ones, so the chooser reads the
       # plain list, newest first, and takes the first passing run with times.
@@ -311,6 +349,7 @@ jobs:
       # refusal such as 404, still fails the chooser.
       - id: timing-run
         name: Find the newest passing full verification
+        if: steps.timing-inventory.outputs.verify == 'true'
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           retries: 3
@@ -365,13 +404,12 @@ jobs:
       # asked again after a server error as the steps around it are.
       # Run 47240112184: GitHub answered 502 Server Error for batch run
       # 47224689116's second attempt's jobs past the retries, the step failed,
-      # and the request ran no journey. A job list GitHub cannot serve
-      # leaves the request on the PC's placement, as a missing archive does;
-      # an unreadable run or artifact list still fails the step after the
-      # retries, as in the steps around it.
+      # and the request ran no journey. A transient server error serving
+      # these optional jobs leaves the request on the PC's placement, as a
+      # missing archive does. Access errors and unexplained omissions fail.
       - id: hosted-timing-run
         name: Find the newest passing batch's hosted Linux timings
-        if: inputs.hosted || !vars.LINUX_RUNNER && !fromJSON(vars.LINUX_QUEUES || '{}').journeys
+        if: steps.timing-inventory.outputs.batch == 'true' && (inputs.hosted || !vars.LINUX_RUNNER && !fromJSON(vars.LINUX_QUEUES || '{}').journeys)
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           retries: 3
@@ -395,6 +433,7 @@ jobs:
                     ...context.repo, run_id: run.id, attempt_number: attempt, per_page: 100
                   }));
               } catch (error) {
+                if (!(error.status >= 500 && error.status < 600)) throw error;
                 core.warning(`GitHub could not list batch run ${run.id}'s jobs: ${error.message}`);
                 await core.summary.addRaw(`GitHub could not list the jobs of [passing batch run ${run.id}](${run.html_url}): parts are placed as on the PC.\n`).write();
                 return;
@@ -420,6 +459,9 @@ jobs:
       - id: linux-timing-runs
         name: Find comparable Linux timing observations
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          VERIFY_REGISTERED: ${{ steps.timing-inventory.outputs.verify }}
+          JOURNEYS_REGISTERED: ${{ steps.timing-inventory.outputs.journeys }}
         with:
           # The same lists as the step above, asked again after a server error.
           retries: 3
@@ -428,7 +470,11 @@ jobs:
             const root = process.env.RUNNER_TEMP;
             fs.mkdirSync(`${root}/linux-journey-times`, {recursive: true});
             const jobs = [];
-            for (const [key, workflow] of [['verify', 'verify.yml'], ['journeys', 'journeys.yml']]) {
+            for (const [key, workflow, registered] of [
+              ['verify', 'verify.yml', process.env.VERIFY_REGISTERED],
+              ['journeys', 'journeys.yml', process.env.JOURNEYS_REGISTERED]
+            ]) {
+              if (registered !== 'true') continue;
               const pages = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
                 ...context.repo, workflow_id: workflow,
                 branch: context.payload.repository.default_branch,
