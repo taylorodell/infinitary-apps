@@ -16,6 +16,8 @@ class PhoneApp : Application() {
         private set
     lateinit var alerts: CardAlerts
         private set
+    lateinit var foldPrefs: PhoneFoldPrefs
+        private set
     /** The system's question before each Secrets approval, asked in whichever window is on screen. */
     val approvalPrompt = ApprovalPrompt()
     /** This phone's one Secrets approval key, which every computer it joined enrolls on its own. */
@@ -28,6 +30,7 @@ class PhoneApp : Application() {
         CardFileViewer.store(this).sweep()
         PhoneFormats.skeletons = { skeleton, locale -> android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton) }
         appearance = PhoneAppearance(PreferencesSaved(this))
+        foldPrefs = PhoneFoldPrefs(PreferencesSaved(this))
         alerts = CardAlerts(this)
         home = PhoneHome(
             this, MainScope(), packageManager.getPackageInfo(packageName, 0).versionName,
