@@ -481,6 +481,10 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   Each global setup also drops the variables of the session that started the run (`tests/helpers/runnerSession.ts`: `CLAUDECODE`, `AI_AGENT`, `CLAUDE_*`, `ANTHROPIC_*`, the commit name's `GIT_AUTHOR_*` and `GIT_COMMITTER_*`, and the app's git half, `GIT_ASKPASS`, `GIT_CONFIG_PARAMETERS`, `GIT_TERMINAL_PROMPT` and `INFINITARY_GIT_SIGNIN_DIR`), so a run from a Claude crewmate starts its workers, apps and boxed Claude clients the way CI does; a test that wants one names it in the environment it builds.
   The git half matters because the app keeps an inherited `GIT_CONFIG_PARAMETERS` ahead of its own credential-helper resets (`src/core/hostEnv.ts`): a run from a crewmate's shell whose computer empties the helpers for gitlab.com and bitbucket.org would otherwise fail the forge sign-in tests that read which hosts are not yet reset, and its askpass would answer a test's git with the real app's sign-ins.
   Work that writes after a test returns must be awaited first (`catalogRefreshesSettled` for Pi catalog refreshes).
+  The boot, feedback and Settings parity suites track background reads before starting the core (`tests/helpers/coreShutdown.ts`).
+  They stop the core, drain workspace and catalog work, detach the Git host lookup and close the knowledge and record databases before deleting the home.
+  Feedback also closes its connection and waits for task starts before stopping the core.
+  The shutdown helper runs each step even if an earlier one failed, then reports all failures together.
   The placed integration fixture and the Ubuntu update browser trace share `stopPlacedWorld`, which stops the world before draining those refreshes, even if a stop failed.
   A computer that runs work in the placed tests stops only once it has answered the orders it was still answering, as its own process would end with them (`world` in `tests/helpers/placedWorld.ts`): a keep still running there wrote its answer into the computer's folder after the file had removed it.
   The leaked 300k-entry temp dir of 2026-09 made every mkdtemp cost seconds.

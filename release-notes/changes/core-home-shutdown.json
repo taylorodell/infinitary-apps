@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "core-home-shutdown",
+      "reason": "Only the whole-core tests and their documentation change. Feedback and Settings parity release their temporary databases before removing their test homes on Windows."
+    }
+  ]
+}

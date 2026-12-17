@@ -16,46 +16,34 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "../../tests/e2e/mockModels";
 import { fakeHost, listening, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
+import { trackCoreShutdown } from "../../tests/helpers/coreShutdown";
 import { recordNewerMigration } from "../../tests/helpers/database";
 import { deferred } from "../../tests/helpers/deferred";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { PrivateSites } from "./browser/privateSites";
 import { WebSignIns } from "./browser/webSignIns";
 import { createKeyIdentity } from "./devices/identity";
-import { DevicePairing } from "./devices/pairing";
 import { RemoteLoginRefusedError } from "./devices/remoteLogin";
 import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
-import { configureGitSignIn } from "./hostEnv";
 import { type Core, startCore } from "./index";
 import { KnowledgeService } from "./knowledge/knowledgeService";
-import { ServedModels } from "./models/servedModels";
-import { CrewWatch } from "./orchestrator/crewWatch";
-import { InPlaceWork } from "./orchestrator/inPlaceWork";
 import { cutOffOnce } from "./orchestrator/outageWakes";
 import { appPathsFor, PERSONAL_WORKSPACE_NAME } from "./paths";
-import { PersonalExtensions } from "./personal/personalExtensions";
-import { AccountVault } from "./pi/accountVault";
 import { createAppTools } from "./pi/appTools";
 import { EMIT_CARD_TOOL } from "./pi/cardTool";
-import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import type { PlacedSessions } from "./placed/placedSessions";
 import { hostPlatform } from "./platform";
 import { PluginRecords } from "./plugins/pluginRecords";
-import { QuotaService } from "./quota/quotaService";
 import { PlacedWorkScores } from "./routing/placedWork";
 import { offerInUse } from "./runbooks/runbooks";
 import { bindTool } from "./session/tools";
 import { openDatabase } from "./storage/db";
 import { InboxStore } from "./storage/inboxStore";
 import { SettingsStore } from "./storage/settingsStore";
-import { ClosedTaskFiles } from "./tasks/closedTaskFiles";
-import { KeptFilesElsewhere } from "./tasks/keptFilesElsewhere";
-import { KeptWorkingFiles } from "./tasks/keptWorkingFiles";
 import { seedTask } from "./tasks/seedTask";
 import { queryTasksAsync } from "./tasks/taskQuery";
 import { TaskService } from "./tasks/taskService";
-import { TaskTempFiles } from "./tasks/taskTemp";
 import { git } from "./workspace/git";
 import { WorkspaceService } from "./workspace/workspaceService";
 
@@ -65,77 +53,16 @@ vi.mock("./utilityQos", async (importOriginal) =>
   (await import("../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 
-// Boot and invitations start these reads without awaiting them. Observe the
-// real calls so their listeners finish against the record that started them.
-let drainReads: () => Promise<void>;
+let cleanup: ReturnType<typeof trackCoreShutdown>;
 beforeEach(() => {
-  const reads = [
-    vi.spyOn(CrewWatch.prototype, "reconcileFleetHygiene"),
-    vi.spyOn(InPlaceWork.prototype, "checkFoldersAtStart"),
-    vi.spyOn(AccountVault.prototype, "sweepLiveness"),
-    vi.spyOn(ServedModels.prototype, "refreshAll"),
-    vi.spyOn(QuotaService.prototype, "refresh"),
-    vi.spyOn(DevicePairing.prototype, "checkFirewall"),
-    vi.spyOn(PersonalExtensions.prototype, "setEnabled"),
-    // File sweeps can write a task note after asynchronous removal or handoff.
-    vi.spyOn(TaskTempFiles.prototype, "sweep"),
-    vi.spyOn(ClosedTaskFiles.prototype, "sweep"),
-    vi.spyOn(KeptWorkingFiles.prototype, "sweep"),
-    vi.spyOn(KeptFilesElsewhere.prototype, "sweep"),
-  ];
-  drainReads = async () => {
-    const failures: unknown[] = [];
-    do {
-      const pending = reads.flatMap((read) => read.mock.results.map((result) => result.value));
-      for (const read of reads) read.mockClear();
-      for (const result of await Promise.allSettled(pending)) {
-        if (result.status === "rejected") failures.push(result.reason);
-      }
-      // The account sweep's catch, await and then can start a catalog read
-      // after this batch settles. Let the microtask queue drain before checking.
-      await setImmediate();
-    } while (reads.some((read) => read.mock.results.length > 0));
-    if (failures.length) throw new AggregateError(failures, "Background boot reads failed");
-  };
-  return () => {
-    for (const read of reads) read.mockRestore();
-  };
+  cleanup = trackCoreShutdown();
+  return cleanup.restore;
 });
 
 function removeHome(dir: string): void {
   // Windows can briefly hold files after shutdown. Use the scratch registry's
   // removal policy, but surface any persistent lock in the test that owns it.
   rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
-}
-
-async function disposeBoot(core: Core | undefined): Promise<void> {
-  // A failed shutdown step must not leave other readers running or skip a
-  // writer's close. Windows cannot unlink either database while it is open.
-  const failures: unknown[] = [];
-  for (const step of [
-    () => core?.dispose(),
-    // A dropped task can still be resetting its working copy or removing its trash.
-    () => core?.services.workspace.poolSettled(),
-    drainReads,
-    // File sweeps can enqueue a trash deletion as they finish.
-    () => core?.services.workspace.deletionsSettled(),
-    catalogRefreshesSettled,
-    // A final quota reading can queue another card broadcast after the
-    // supervisor stops. Cancel its snapshot before closing the record.
-    () => core?.services.supervisor.cards.dispose(),
-    // The next boot builds child environments before it installs its own Git
-    // host lookup. Detach this one before closing the record it reads.
-    () => configureGitSignIn(undefined),
-    () => core?.services.knowledge?.close(),
-    () => core?.services.recordDatabase.close(),
-  ]) {
-    try {
-      await step();
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-  if (failures.length) throw new AggregateError(failures, "Boot cleanup failed");
 }
 
 /**
@@ -170,7 +97,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
 
   afterEach(async () => {
     try {
-      await disposeBoot(core);
+      await cleanup.dispose(core);
     } finally {
       core = undefined;
       delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
@@ -186,7 +113,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
 
   it("waits for the catalog started by the last account sweep", async () => {
     const { vault, servedModels } = (await boot(false, false)).services;
-    await drainReads();
+    await cleanup.drainReads();
     // Isolate the continuation chain in homeAccountUpkeep: a slower folder
     // check in the same batch would otherwise mask a premature drain.
     const sweep = deferred<never[]>();
@@ -200,7 +127,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       await vault.sweepLiveness().catch(() => []);
     };
     const followUp = checkAccounts().then(() => servedModels.refreshAll());
-    const drained = drainReads().then(() => order.push("drained"));
+    const drained = cleanup.drainReads().then(() => order.push("drained"));
     sweep.resolve([]);
     await Promise.all([drained, followUp]);
     expect(order).toEqual(["catalog", "drained"]);
@@ -227,10 +154,28 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       throw shutdown;
     };
     core = undefined;
-    await expect(disposeBoot(booted)).rejects.toMatchObject({
-      errors: [shutdown, { errors: [read] }],
+    const listener = new Error("listener failed");
+    const provider = new Error("provider failed");
+    await expect(
+      cleanup.dispose(booted, {
+        before: [
+          () => {
+            throw listener;
+          },
+        ],
+        after: [
+          () => {
+            throw provider;
+          },
+          () => {
+            order.push(recordDatabase.open ? "still open" : "released");
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      errors: [listener, shutdown, { errors: [read] }, provider],
     });
-    expect(order).toEqual(["read"]);
+    expect(order).toEqual(["read", "released"]);
     expect(recordDatabase.open).toBe(false);
     // Force any broadcast queued by the last read without waiting on a timer.
     const stack = vi.spyOn(supervisor.cards.ended, "stack");
@@ -462,7 +407,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       expect(Object.hasOwn(emitCard.parameters.properties, "browser_button")).toBe(hasBrowser);
       // So does its request that the captain take the browser over.
       expect(Object.hasOwn(emitCard.parameters.properties, "browser_handoff")).toBe(hasBrowser);
-      await disposeBoot(booted);
+      await cleanup.dispose(booted);
       core = undefined;
     }
   }, 60_000);
@@ -868,7 +813,7 @@ describe("safe mode takes back the panels the captain added", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
@@ -925,7 +870,7 @@ describe("safe mode takes back the panels the captain added", () => {
 
     await core.dispatch("inf:settings:panels:set", [true]);
     // The settings reply confirms the preference, not the panel scan it started.
-    await drainReads();
+    await cleanup.drainReads();
     await waitFor(() => core?.services.personal.snapshot().extensions.length === 2, 10_000);
     expect(await listed()).toEqual(["yours:clock", "installed:meter"]);
   }, 60_000);
@@ -952,7 +897,7 @@ describe("the knowledge browser's reads, gated at the protocol", () => {
   }
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
@@ -1047,7 +992,7 @@ describe("directions saved before heard marks", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
@@ -1091,7 +1036,7 @@ describe("directions saved before heard marks", () => {
     core = first;
     const asked = asks(first);
     expect(asked).toEqual([{ id: expect.any(Number), directions: ["d:quiet", "d:squash"] }]);
-    await disposeBoot(first);
+    await cleanup.dispose(first);
     core = undefined;
     // The captain ticked one on the confirm card; the other stays unmarked,
     // and the next start still asks nothing.
@@ -1125,7 +1070,7 @@ describe("the idle ladder across a restart", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
@@ -1250,7 +1195,7 @@ describe("the idle ladder across a restart", () => {
     core = await startCore(fakeHost(userDataDir).host);
     const booted = core;
     expect(booted.services.vault.cutOff("acct_claude_home")?.class).toBe("signed_out");
-    await disposeBoot(booted);
+    await cleanup.dispose(booted);
     core = undefined;
     const after = openDatabase(userDataDir);
     try {
@@ -1272,7 +1217,7 @@ describe("a microphone card an earlier version left", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
   });
@@ -1290,7 +1235,7 @@ describe("a microphone card an earlier version left", () => {
     const ids = async (booted: Core) =>
       (await booted.dispatch("inf:cards:list", [])).map((card) => card.id);
     expect(await ids(earlier)).toContain("card-voice-mic-primer");
-    await disposeBoot(earlier);
+    await cleanup.dispose(earlier);
     core = undefined;
 
     const next = await startCore(fakeHost(userDataDir).host);
@@ -1310,7 +1255,7 @@ describe("the captain's language choice at boot", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     setCurrentLanguage(SOURCE_LANGUAGE);
     removeHome(userDataDir);
@@ -1341,7 +1286,7 @@ describe("a provider key in the environment at first launch", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
@@ -1399,7 +1344,7 @@ describe("a run from source on the person's own data", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
   });
@@ -1411,7 +1356,7 @@ describe("a run from source on the person's own data", () => {
     core = await startCore({ ...installed, app: { ...installed.app, version: "0.8.6-alpha.16" } });
     const recorded = core.services.settings.getReleaseTracking();
     expect(recorded.baseline?.version).toBe("0.8.6-alpha.16");
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
 
     const source = fakeHost(userDataDir).host;
@@ -1490,7 +1435,7 @@ describe("Batched pull requests across the update that starts it off", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await disposeBoot(core);
+    await cleanup.dispose(core);
     core = undefined;
     removeHome(userDataDir);
   });
@@ -1520,7 +1465,7 @@ describe("Batched pull requests across the update that starts it off", () => {
     ).toMatchObject({ delivery: "queue-pr", batchesOffered: true });
     // What an earlier version saved: a batched project and no switch for the runbook.
     earlier.services.settings.setRunbookStates({});
-    await disposeBoot(earlier);
+    await cleanup.dispose(earlier);
     core = undefined;
 
     const next = await startCore(fakeHost(userDataDir).host);
