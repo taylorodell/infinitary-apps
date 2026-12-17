@@ -6,6 +6,7 @@ import { connectClient } from "../../../tests/helpers/connectionClient";
 import { home } from "../../../tests/helpers/connectionHome";
 import { integrationKeys } from "../../../tests/helpers/integrationKeys";
 import type { CoreDispatch } from "../dispatcher";
+import { currentWebSearchView } from "./webSearchServicesCompatibility";
 
 // Search services a person adds with their own key (`web-search-services.md`):
 // a view from before the change reads a Secrets entry's consumer and the Web
@@ -46,6 +47,36 @@ async function setup() {
   });
   return { grant: await at.join(), search, report, list };
 }
+
+it("does not draw a retired row an Exa-era home still answers", () => {
+  const oldHome = {
+    rows: [
+      { id: "codex", allowed: true },
+      { id: "exa", allowed: true },
+      { id: "exa-key", allowed: true },
+      { id: "claude", allowed: false },
+    ],
+  };
+  expect(currentWebSearchView("inf:settings:web-search:get", oldHome)).toEqual({
+    rows: [
+      { id: "codex", allowed: true },
+      { id: "exa-key", allowed: true },
+      { id: "claude", allowed: false },
+    ],
+  });
+});
+
+it("does not let an Exa-era helper take search work on the new protocol major", async () => {
+  const at = await home({ dispatch: (async () => ({ choice: {}, models: {} })) as CoreDispatch });
+  const helper = await connectClient(await at.join("work", "Old helper"), {
+    protocolVersion: "16.0.0",
+  });
+  expect(helper.welcome).toMatchObject({ access: "read", takesWork: false });
+  await expect(
+    helper.invoke("inf:work:web-search-choice", [{ task: "task-1", callId: "call-1" }]),
+  ).rejects.toThrow("takes no work");
+  await helper.close();
+});
 
 it("shows an older view a search service's key as a kept sign-in, and a current view its consumer", async () => {
   const { grant, search, report } = await setup();

@@ -8,8 +8,8 @@ object PhoneContract {
     const val sceneObservationsSince = 12
     const val phoneDiagnosticsSince = 14
     const val foldedInto16Since = 16
-    const val version = "16.0.0"
-    const val viewFloor = 15
+    const val version = "17.0.0"
+    const val viewFloor = 17
     const val pairPath = "/pair"
     const val connectionPath = "/connection"
     const val maxFrameBytes = 67108864

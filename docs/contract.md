@@ -226,9 +226,12 @@ The named waits before it retire: every computer taking work on this major has e
 Major 15 also absorbs crewmate programs, first-mate folding, frame parts, GitLab queue credentials, integration task-wide Allow and shipped queue pauses.
 Connection admission owns work compatibility; placed callbacks do not repeat the same major check for each absorbed feature.
 Older read-only views still receive frame parts and task-wide Allow only when they advertise those historical additions.
-Major 16 removes the team queue from the contract: the `inf:repos:queue-answer`, `inf:repos:queue-credential` and `inf:repos:queue-credential-create` requests, a project's `queueWorkflows`, `queueAnsweredAt`, `queuePendingAt` and `queuePause`, the team queue's meaning of check_change's `answered` verdict, which now answers only the host's own merge queue removing a version, and the `repo_queue` event, which `repo_batch` replaces (`src/shared/contract-changes/major-16.md`).
+Major 16 removes the team queue from the contract: the `inf:repos:queue-answer`, `inf:repos:queue-credential` and `inf:repos:queue-credential-create` requests, a project's `queueWorkflows`, `queueAnsweredAt`, `queuePendingAt` and `queuePause`, the team queue's meaning of check_change's `answered` verdict, which now answers only the host's own merge queue removing a version, and the `repo_queue` event, which `repo_batch` replaces.
 It keeps the view floor at 15: every removed field was optional, the removed requests served only the team queue's own panels, and a view ignores an event type it does not know.
 It absorbs every addition named since major 15, so a side on major 16 or later has each by its version, and a view or a home on major 15 is still served the ones it lists by name (`hasSince16`, `src/shared/contractFeatures.ts`).
+
+Major 17 removes the unkeyed Exa row from Web search and breaks views, so a work computer on the previous major takes no new search work and a current view omits the stale row from an older home's read-only list (`src/shared/contract-changes/major-17.md`).
+Keyed Exa and Brave Search, and the Codex and Claude plan rows, keep their existing choices and routes.
 
 Tasks may deliver `operation`, constraints may declare it, model reasons carry R12, and Usage’s closed grouping set includes operation (major 12, included in the current work major).
 A computer on another major takes no work, so the new deliverable is never sent to a computer that cannot read it.
