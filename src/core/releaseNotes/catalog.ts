@@ -150,8 +150,8 @@ export type ReleaseManifest = {
 /**
  * The record of past releases (docs/release-notes.md "A fresh history"): the
  * releases published from a history this repository may no longer carry,
- * each one's manifest pinned by the SHA-256 of its file, and the newest
- * version each channel published, which every later version numbers above.
+ * each manifest pinned by the SHA-256 of its LF-normalized bytes, and the
+ * newest version each channel published, which every later version numbers above.
  * It is written from the full history (`release-notes.ts archive --write`);
  * a checkout without that history trusts each listed manifest by its hash
  * rather than re-deriving it from commits it cannot read.
@@ -166,7 +166,7 @@ export type ReleaseArchive = {
   stable: string;
   /** The newest alpha the archived history published. */
   alpha: string;
-  /** Every archived release: its version to the SHA-256 of `releases/<version>.json`. */
+  /** Every archived version maps to the SHA-256 of its LF-normalized `releases/<version>.json`. */
   releases: Record<string, string>;
 };
 
@@ -527,8 +527,8 @@ export function parseArchive(
 
 /**
  * The record of past releases for these manifests: each one's hash, and the
- * newest version each channel published. `hashes` is each manifest file's
- * SHA-256 by version.
+ * newest version each channel published. `hashes` maps each version to the
+ * SHA-256 of its manifest after converting CRLF to LF.
  */
 export function archiveOf(
   repository: string,
@@ -555,8 +555,8 @@ export function archiveOf(
 
 /**
  * Why the record of past releases does not match the manifests it pins,
- * with no git: every listed release has its manifest with exactly the
- * recorded bytes, and each channel's newest version is the newest listed.
+ * with no git: each listed manifest matches its pin after CRLF becomes LF,
+ * and each channel's newest version is the newest listed.
  */
 export function archiveProblems(
   archive: ReleaseArchive,

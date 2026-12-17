@@ -704,6 +704,8 @@ They run side by side, as many at once as the job has cores (`scripts/job-cores.
 A step that loads the app through a Vite module runner holds about 0.9 GB, so cores alone are no bound: an 11-core, 9 GB Linux guest with no swap runs four at once, where eleven ran it out of memory beside the test files sharing it.
 Started all at once they hold more memory than the two-processor Linux runner has beside the tests it runs.
 Biome is handed every changed file and its own configuration picks which of them it checks, as in the full lint, so the quick check keeps no list of file kinds of its own.
+On Windows the gate runs standalone pnpm directly or its script through Node and splits long Biome and adherence file lists to stay below the command length limit.
+Generated text checks compare LF and CRLF as the same line ending, including text embedded in bundles, while binary files must match byte for byte.
 A checkout with no main branch to compare with, such as main's own check of a push, counts as having nothing committed since main, so its release-notes check waits.
 Every step measures from the base the branch check's `Find the change's base` step would find ("A pushed branch"; `changeBase`): where the branch left `main`, or, for a branch rebuilt on a batch's version or a practice version, that version, so its changed files, release-notes check, size headroom, phone contract flag and raw-words count read only the branch's own commits (INF-9183).
 The branch check skips its steps on such a branch, while this command still runs them from that version, so the push has its proof.
