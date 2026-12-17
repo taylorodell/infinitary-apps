@@ -6,6 +6,7 @@ import { policyOf } from "@shared/managedPolicy";
 import { describe, expect, it, vi } from "vitest";
 import { REPO_ROOT } from "../../../scripts/moduleRunner.ts";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { hostEnv } from "../hostEnv";
 import { type ChannelPolicy, channelPolicyOf } from "./channelLock";
 import type { MacUpdateDriver } from "./macUpdates";
 import { buildUpdateTarget, INFINITARY_TAP, targetsUrlOf } from "./updateChannels";
@@ -24,6 +25,7 @@ import { createInstalledUpdateChecker, runCaskUpgrade } from "./updateChecker";
 vi.setConfig({ testTimeout: 10_000 });
 
 const HOME_VERSION = "0.8.19-alpha.3";
+const ALPHA_COMMAND = "brew update && brew upgrade --cask infinitary-labs/tap/infinitary@alpha";
 
 /**
  * A scratch `brew` that records each call and fails `upgrade` when asked to.
@@ -66,8 +68,7 @@ function standInBrew(how: { upgradeFails?: boolean; quits?: string; moved?: stri
 
 function homebrewCopy(
   caskVersion: string | (() => string),
-  brew: ReturnType<typeof standInBrew>,
-  policy?: ChannelPolicy,
+  { env, policy }: { env?: NodeJS.ProcessEnv; policy?: ChannelPolicy } = {},
 ) {
   const driver: MacUpdateDriver = {
     installation: { kind: "homebrew", channel: "alpha", tap: INFINITARY_TAP },
@@ -92,6 +93,9 @@ function homebrewCopy(
     sourceCommit: "d".repeat(40),
   });
   const relaunch = vi.fn();
+  const runCask = vi.fn<typeof runCaskUpgrade>(async (command, options) => {
+    if (env) await runCaskUpgrade(command, { ...options, env });
+  });
   const updates = createInstalledUpdateChecker({
     app: { version: "0.8.18", packaged: true, userDataDir: scratchDir("inf-brew-data-") },
     openExternal: () => {},
@@ -105,13 +109,84 @@ function homebrewCopy(
           })
         : new Response("not here", { status: 404 })) as typeof fetch,
     relaunch,
-    runCask: (command, options) => runCaskUpgrade(command, { ...options, env: brew.env }),
+    runCask,
     ...(policy ? { policy } : {}),
   });
-  return { updates, relaunch };
+  return { updates, relaunch, runCask };
 }
 
 describe("a Homebrew copy open on another computer follows the home's version", () => {
+  it.each(["succeeds", "fails"])(
+    "requests the matching cask and only restarts if the upgrade succeeds (runner %s)",
+    async (outcome) => {
+      const f = homebrewCopy(HOME_VERSION);
+      if (outcome === "fails") f.runCask.mockRejectedValueOnce(new Error("upgrade failed"));
+      expect(await f.updates.follow?.(HOME_VERSION)).toEqual({ ok: true });
+      expect(f.runCask).not.toHaveBeenCalled();
+      const result = await f.updates.installFollowed?.(HOME_VERSION, () => true);
+      expect(f.runCask).toHaveBeenCalledExactlyOnceWith(ALPHA_COMMAND, expect.anything());
+      expect(result?.ok).toBe(outcome === "succeeds");
+      expect(f.relaunch).toHaveBeenCalledTimes(outcome === "succeeds" ? 1 : 0);
+    },
+  );
+
+  it("asks for the home's update first and runs no brew while the cask offers a newer version than the home's", async () => {
+    const f = homebrewCopy("0.8.19-alpha.5");
+    expect(await f.updates.follow?.(HOME_VERSION)).toEqual({
+      ok: false,
+      reason: "home-first",
+    });
+    expect(await f.updates.installFollowed?.(HOME_VERSION, () => true)).toMatchObject({
+      ok: false,
+    });
+    expect(f.runCask).not.toHaveBeenCalled();
+    expect(f.relaunch).not.toHaveBeenCalled();
+  });
+
+  it("runs no brew when a newer release reached the cask while the work was saved", async () => {
+    let cask = HOME_VERSION;
+    const f = homebrewCopy(() => cask);
+    expect(await f.updates.follow?.(HOME_VERSION)).toEqual({ ok: true });
+    cask = "0.8.19-alpha.5";
+    expect(await f.updates.installFollowed?.(HOME_VERSION, () => true)).toMatchObject({
+      ok: false,
+    });
+    expect(f.runCask).not.toHaveBeenCalled();
+    expect(f.relaunch).not.toHaveBeenCalled();
+  });
+
+  it("answers cannot while the cask offers an older version than the home's", async () => {
+    const f = homebrewCopy("0.8.19-alpha.1");
+    expect(await f.updates.follow?.(HOME_VERSION)).toEqual({
+      ok: false,
+      reason: "package-manager",
+    });
+    expect(f.runCask).not.toHaveBeenCalled();
+    expect(f.relaunch).not.toHaveBeenCalled();
+  });
+
+  it("answers cannot under a policy that locks another channel than its cask's, and runs no brew", async () => {
+    const policy = policyOf([
+      {
+        kind: "file",
+        location: "/etc/infinitary/managed-policy.json",
+        state: "read",
+        values: { updateChannel: "stable" },
+        unknownKeys: [],
+        unknownValues: [],
+      },
+    ]);
+    const f = homebrewCopy("0.8.20-alpha.1", {
+      policy: channelPolicyOf({ current: () => policy, subscribe: () => () => {} }),
+    });
+    expect(await f.updates.follow?.("0.8.19")).toEqual({ ok: false, reason: "package-manager" });
+    expect(f.runCask).not.toHaveBeenCalled();
+  });
+});
+
+// The detached /bin/sh process and the signal reported when brew quits its
+// parent need Unix process semantics, even on a PC with Git Bash installed.
+describe.skipIf(process.platform === "win32")("cask upgrades through /bin/sh", () => {
   it("runs its own cask's upgrade once the cask offers the home's version, then starts again", async () => {
     const brew = standInBrew();
     const f = homebrewCopy(HOME_VERSION, brew);
@@ -124,84 +199,22 @@ describe("a Homebrew copy open on another computer follows the home's version", 
     expect(f.relaunch).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for the home's update first and runs no brew while the cask offers a newer version than the home's", async () => {
-    const brew = standInBrew();
-    const f = homebrewCopy("0.8.19-alpha.5", brew);
-    expect(await f.updates.follow?.(HOME_VERSION)).toEqual({
-      ok: false,
-      reason: "home-first",
-    });
-    expect(await f.updates.installFollowed?.(HOME_VERSION, () => true)).toMatchObject({
-      ok: false,
-    });
-    expect(brew.recorded()).toEqual([]);
-    expect(f.relaunch).not.toHaveBeenCalled();
-  });
-
-  it("runs no brew when a newer release reached the cask while the work was saved", async () => {
-    const brew = standInBrew();
-    let cask = HOME_VERSION;
-    const f = homebrewCopy(() => cask, brew);
-    expect(await f.updates.follow?.(HOME_VERSION)).toEqual({ ok: true });
-    cask = "0.8.19-alpha.5";
-    expect(await f.updates.installFollowed?.(HOME_VERSION, () => true)).toMatchObject({
-      ok: false,
-    });
-    expect(brew.recorded()).toEqual([]);
-    expect(f.relaunch).not.toHaveBeenCalled();
-  });
-
-  it("answers cannot while the cask offers an older version than the home's", async () => {
-    const brew = standInBrew();
-    const f = homebrewCopy("0.8.19-alpha.1", brew);
-    expect(await f.updates.follow?.(HOME_VERSION)).toEqual({
-      ok: false,
-      reason: "package-manager",
-    });
-    expect(f.relaunch).not.toHaveBeenCalled();
-  });
-
   it("keeps running and names the command when the upgrade fails", async () => {
     const brew = standInBrew({ upgradeFails: true });
     const f = homebrewCopy(HOME_VERSION, brew);
-    await f.updates.follow?.(HOME_VERSION);
+    expect(await f.updates.follow?.(HOME_VERSION)).toEqual({ ok: true });
     const result = await f.updates.installFollowed?.(HOME_VERSION, () => true);
+    expect(brew.recorded()).toEqual([
+      "update",
+      "upgrade --cask infinitary-labs/tap/infinitary@alpha",
+    ]);
     expect(result).toMatchObject({ ok: false });
-    expect(result && "problem" in result ? result.problem : "").toContain(
-      "brew update && brew upgrade --cask infinitary-labs/tap/infinitary@alpha",
-    );
+    expect(result && "problem" in result ? result.problem : "").toContain(ALPHA_COMMAND);
     expect(f.relaunch).not.toHaveBeenCalled();
   });
 
-  it("answers cannot under a policy that locks another channel than its cask's, and runs no brew", async () => {
-    const brew = standInBrew();
-    const policy = policyOf([
-      {
-        kind: "file",
-        location: "/etc/infinitary/managed-policy.json",
-        state: "read",
-        values: { updateChannel: "stable" },
-        unknownKeys: [],
-        unknownValues: [],
-      },
-    ]);
-    const f = homebrewCopy(
-      "0.8.20-alpha.1",
-      brew,
-      channelPolicyOf({ current: () => policy, subscribe: () => () => {} }),
-    );
-    expect(await f.updates.follow?.("0.8.19")).toEqual({ ok: false, reason: "package-manager" });
-    expect(brew.recorded()).toEqual([]);
-  });
-});
-
-// The Careful review of the Homebrew follow: Homebrew 5.1.12 to 6.0.21 quits
-// the app while it replaces it, so the upgrade must outlive the app.
-describe("a cask upgrade that quits the app", () => {
-  // The app is the shell's parent here, as the installed copy is: a Node
-  // process that runs runCaskUpgrade and stays open until the stand-in brew
-  // ends it, closing the pipe the shell answers on, and then goes on
-  // writing its output and moving the new app into place.
+  // Homebrew quits the app during replacement. The app must be the shell's
+  // parent so its exit closes the response pipe before brew writes again.
   it("finishes the upgrade after the app that started it ended", async () => {
     const dir = scratchDir("inf-cask-app-");
     const pidFile = join(dir, "app.pid");
@@ -219,6 +232,7 @@ await runCaskUpgrade("brew update && brew upgrade --cask infinitary-labs/tap/inf
 });
 `;
     const appProcess = spawn(process.execPath, ["--input-type=module", "--eval", appScript], {
+      env: hostEnv(),
       stdio: "ignore",
     });
     const ended = new Promise<NodeJS.Signals | null>((done) =>

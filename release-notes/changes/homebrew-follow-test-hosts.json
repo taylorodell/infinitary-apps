@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "homebrew-follow-test-hosts",
+      "reason": "Only the Homebrew follow tests and their platform coverage change, not how the app updates."
+    }
+  ]
+}
