@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-rebuild-snapshot",
+      "reason": "Only the placed rebuild test changes: it waits for the first turn's home copy before rebuilding and checks both branch tips. App behavior is unchanged."
+    }
+  ]
+}
