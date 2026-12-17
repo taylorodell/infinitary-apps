@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, normalize, relative, resolve } from "node:path";
 import ts from "typescript";
+import { normalizePathSeparators as unitPath } from "./text-files.ts";
 
 /**
  * INF-9437's audit, the captain's pick "4. Capped two-hop reach, replacing reactive rows":
@@ -36,7 +37,7 @@ export function unitFiles(root: string): string[] {
     .flatMap((dir) =>
       readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
-        .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1))
+        .map((entry) => unitPath(relative(root, join(entry.parentPath, entry.name))))
         .filter((file) => VITEST_FILE.test(file)),
     )
     .sort();
@@ -1449,7 +1450,7 @@ function mcpBindingImports(root: string): ReadonlySet<string> {
     if (!specifier || !ts.isStringLiteral(specifier)) continue;
     const resolved = ts.resolveModuleName(specifier.text, absolute, options, ts.sys).resolvedModule
       ?.resolvedFileName;
-    const file = resolved === undefined ? undefined : relative(root, resolved);
+    const file = resolved === undefined ? undefined : unitPath(relative(root, resolved));
     if (file && !file.startsWith("..") && !file.includes("node_modules/")) files.add(file);
   }
   bindingImportsCache.set(root, files);
@@ -1501,7 +1502,7 @@ function axiProcessBundle(root: string): ReadonlySet<string> {
         const resolved =
           ts.resolveModuleName(bare, absolute, options, ts.sys, cache).resolvedModule
             ?.resolvedFileName ?? (bare.startsWith(".") ? resolve(dirname(absolute), bare) : undefined);
-        const imported = resolved === undefined ? undefined : relative(root, resolved);
+        const imported = resolved === undefined ? undefined : unitPath(relative(root, resolved));
         if (imported && !imported.startsWith("..") && !imported.includes("node_modules/"))
           pending.push(imported);
       }
@@ -1523,11 +1524,13 @@ function axiProcessBundle(root: string): ReadonlySet<string> {
  * (INF-9437), so non-hub helpers and barrels are covered without reactive rows.
  */
 export function directUnitReach(
-  changed: readonly string[],
-  files: readonly string[],
+  changedPaths: readonly string[],
+  testPaths: readonly string[],
   root: string,
 ): string[] {
-  if (changed.length === 0) return [];
+  if (changedPaths.length === 0) return [];
+  const changed = changedPaths.map(unitPath);
+  const files = testPaths.map(unitPath);
   const changedSet = new Set(changed);
   const subjects = new Set(changed.filter((file) => !VITEST_FILE.test(file)));
   const matchesContract = (file: string) =>
@@ -1556,7 +1559,7 @@ export function directUnitReach(
   for (const [alias, targets] of Object.entries(paths)) {
     if (alias.includes("*")) continue;
     for (const raw of targets) {
-      const normalized = normalize(raw);
+      const normalized = unitPath(normalize(raw));
       const list = aliasTargets.get(normalized) ?? [];
       list.push(alias);
       aliasTargets.set(normalized, list);
@@ -1577,7 +1580,7 @@ export function directUnitReach(
   const host: ts.ModuleResolutionHost = {
     ...ts.sys,
     // A deleted module still has direct importers that must run.
-    fileExists: (file) => subjects.has(file.slice(root.length + 1)) || ts.sys.fileExists(file),
+    fileExists: (file) => subjects.has(unitPath(file.slice(root.length + 1))) || ts.sys.fileExists(file),
   };
   /** The project file a specifier names, ignoring a bundler query such as `?raw`. */
   const target = (specifier: string, from: string): string | undefined => {
@@ -1585,7 +1588,7 @@ export function directUnitReach(
     const resolved =
       ts.resolveModuleName(bare, from, options, host, cache).resolvedModule?.resolvedFileName ??
       (bare.startsWith(".") ? resolve(dirname(from), bare) : undefined);
-    const file = resolved === undefined ? undefined : relative(root, resolved);
+    const file = resolved === undefined ? undefined : unitPath(relative(root, resolved));
     return file && !file.startsWith("..") ? file : undefined;
   };
   const specifiers = (node: ts.Node): string | undefined => {
@@ -1705,7 +1708,7 @@ export function directUnitReach(
       const directImports: string[] = [];
       const pathMatches = (value: string) => {
         if (!value) return false;
-        const candidates = [normalize(value), normalize(join(dirname(file), value))];
+        const candidates = [unitPath(normalize(value)), unitPath(join(dirname(file), value))];
         return [...subjects].some(
           (subject) =>
             candidates.includes(subject) ||

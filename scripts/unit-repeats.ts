@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changedPaths, PROBE_FILES } from "./affected-probes.ts";
 import { ownHoldPayload, passHold, takeHeavyRunPlace, thisRun, vitestRunNeeds } from "./heavy-run-place.ts";
@@ -15,6 +15,7 @@ import {
   readShardTimings,
   type ShardTimings,
 } from "./shard-balance.ts";
+import { normalizePathSeparators as unitPath } from "./text-files.ts";
 import { directUnitReach, unitFiles, VITEST_FILE } from "./unit-reach.ts";
 import {
   narrowToPass,
@@ -153,8 +154,10 @@ export function unreported(
   report: { testResults?: { name: string }[] } | undefined,
   root = ROOT,
 ): string[] {
-  const ran = new Set((report?.testResults ?? []).map((result) => relative(root, result.name)));
-  return files.filter((file) => !ran.has(file));
+  const ran = new Set(
+    (report?.testResults ?? []).map((result) => unitPath(relative(root, result.name))),
+  );
+  return files.filter((file) => !ran.has(unitPath(file)));
 }
 
 /**
@@ -337,7 +340,10 @@ export function selectRepeats(
   changed: readonly string[],
   exists: (path: string) => boolean = (path) => existsSync(join(ROOT, path)),
 ): Selection {
-  const files = changed.filter((path) => VITEST_FILE.test(path) && exists(path)).toSorted();
+  const files = changed
+    .map(unitPath)
+    .filter((path) => VITEST_FILE.test(path) && exists(path))
+    .toSorted();
   const mac = new Set<string>(MAC_UNIT_FILES);
   return {
     repeat: files,
@@ -521,6 +527,46 @@ function sincePassLines({ repeat, once, onMac }: LocalSelection, whole: LocalSel
   return lines;
 }
 
+/** A direct Node invocation has no npm_execpath. npm puts its package beside the Windows shim. */
+function windowsPnpm(searchPath: string): string {
+  for (const folder of searchPath.split(";")) {
+    const dir = folder.replace(/^"|"$/g, "");
+    if (!dir) continue;
+    const exe = join(dir, "pnpm.exe");
+    if (existsSync(exe)) return exe;
+    if (!existsSync(join(dir, "pnpm.cmd"))) continue;
+    for (const path of ["pnpm/bin/pnpm.mjs", "pnpm/bin/pnpm.cjs", "corepack/dist/pnpm.js"]) {
+      const entry = join(dir, "node_modules", path);
+      if (existsSync(entry)) return entry;
+    }
+  }
+  const corepack = join(dirname(process.execPath), "node_modules", "corepack", "dist", "pnpm.js");
+  return existsSync(corepack) ? corepack : "pnpm.exe";
+}
+
+/** Neither pnpm.cmd nor vitest.cmd can carry a full reader round past cmd.exe's length limit. */
+export function pnpmRound(
+  args: string[],
+  platform = process.platform,
+  manager = process.env.npm_execpath,
+  searchPath = process.env.PATH ?? "",
+): [string, string[]] {
+  if (platform !== "win32") return ["pnpm", args];
+  const entry = manager && /(?:^|[\\/])pnpm\.(?:exe|[cm]?js)$/i.test(manager)
+    ? manager
+    : windowsPnpm(searchPath);
+  const vitest = join(ROOT, "node_modules", "vitest", "vitest.mjs");
+  const words = ["exec", process.execPath, vitest, ...args.slice(2)];
+  return /\.exe$/i.test(entry) ? [entry, words] : [process.execPath, [entry, ...words]];
+}
+
+function runRound(args: string[], env = process.env): number | null {
+  const [program, words] = pnpmRound(args);
+  const child = spawnSync(program, words, { cwd: ROOT, stdio: "inherit", env });
+  if (child.error) console.error(child.error.message);
+  return child.status;
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const value = (flag: string, fallback: string) => {
@@ -607,11 +653,7 @@ async function main(): Promise<void> {
       );
     report(lines);
     if (!args.includes("--run")) return;
-    process.exitCode = runLinuxReach(
-      mine,
-      (command) => spawnSync("pnpm", command, { cwd: ROOT, stdio: "inherit" }).status,
-      report,
-    );
+    process.exitCode = runLinuxReach(mine, (command) => runRound(command), report);
     return;
   }
   const whole = selectLocalUnits(changed);
@@ -652,7 +694,7 @@ async function main(): Promise<void> {
     process.exitCode = runKeepingPass(
       selection,
       shard,
-      (command) => spawnSync("pnpm", command, { cwd: ROOT, stdio: "inherit", env: childEnv }).status,
+      (command) => runRound(command, childEnv),
       report,
       keep,
       effectiveWorkers,

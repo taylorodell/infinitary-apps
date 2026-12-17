@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-unit-repeats",
+      "reason": "Only the repository's test selector and local test rounds on Windows change. The app is unchanged."
+    }
+  ]
+}

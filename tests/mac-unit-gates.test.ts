@@ -1,6 +1,7 @@
 import { globSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAC_UNIT_FILES } from "../scripts/mac-unit-tests.ts";
+import { normalizePathSeparators } from "../scripts/text-files.ts";
 import { macOnlyFiles, macOnlyGates } from "./lint/macUnitGates";
 
 /**
@@ -17,7 +18,9 @@ import { macOnlyFiles, macOnlyGates } from "./lint/macUnitGates";
 function testFiles(): string[] {
   return globSync(["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"], {
     exclude: (path) => path.includes("node_modules"),
-  }).sort();
+  })
+    .map(normalizePathSeparators)
+    .sort();
 }
 
 describe("Mac-only cases", () => {
