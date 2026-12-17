@@ -38,7 +38,7 @@ const checkReading = z.object({
 /** The check facts read at one version: the host's states, when, and the lines against the base. */
 export const changeChecksSchema = checkReading.extend({
   /** Historical only, even when the new request has the same head and number. */
-  formerRequest: checkReading.optional(),
+  formerRequests: z.array(checkReading).optional(),
   lines: z
     .object({ base: z.string(), added: z.number(), deleted: z.number(), at: z.number() })
     .optional(),

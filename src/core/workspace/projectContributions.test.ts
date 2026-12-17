@@ -1281,7 +1281,7 @@ describe("approved once-per-project contribution consent", () => {
       headSha,
     });
     const checks = () => tasks.changeFor(id)?.versions.find((v) => v.head === headSha)?.checks;
-    expect.soft(checks()).toEqual({ formerRequest: original });
+    expect(checks()).toEqual({ formerRequests: [original] });
     expect(tasks.get(id)?.delivery?.mergeReviews).toContainEqual(prior);
     expect(tasks.changeFor(id)?.handle).toMatchObject({ number: 2, url: forkRequest.url });
     tasks.delivery.selectOwnChange(id, { ...forkRequest, headSha });
@@ -1301,8 +1301,78 @@ describe("approved once-per-project contribution consent", () => {
       state: "red",
       snapshot: { prNumber: 2 },
       at: 4,
-      formerRequest: original,
+      formerRequests: [original],
     });
+    // Another replacement on the same commit must preserve both earlier requests' readings.
+    tasks.delivery.selectOwnChange(id, {
+      number: 4,
+      url: "https://github.com/contributor/project/pull/4",
+      headSha,
+      base: "main",
+    });
+    expect(checks()).toMatchObject({
+      formerRequests: [original, { state: "red", snapshot: { prNumber: 2 }, at: 4 }],
+    });
+    expect(checks()?.snapshot).toBeUndefined();
+  });
+
+  it("keeps matching request numbers in the original project and fork separate", async () => {
+    const world = await fixture();
+    const id = "same-number-cutover";
+    const { tasks, service, forkRequest } = await preparedUpstreamTask(world, id);
+    const other = {
+      id: "original-docs",
+      kind: "github" as const,
+      host: "github.com",
+      owner: "examples",
+      name: "project",
+      number: 2,
+      headSha: world.forkMain,
+      base: "main",
+      branch: "docs",
+      method: "squash" as const,
+      title: "Update documentation",
+      at: 1,
+    };
+    const upstreamUrl = "https://github.com/examples/project/pull/2";
+    tasks.delivery.recordPermissionRecords(id, { mergeReviews: [other] });
+    await service.choose(world.repo.id, "fork");
+    await service.prepareTask(id, tasks);
+    const list = () =>
+      taskPullRequestsOf(tasks.changesFor(id), undefined).sort((a, b) =>
+        (a.url ?? "").localeCompare(b.url ?? ""),
+      );
+    expect.soft(tasks.changeFor(id)?.handle).toMatchObject({ number: 2, url: forkRequest.url });
+    expect.soft(list()).toEqual([
+      { number: 2, url: forkRequest.url },
+      { number: 2, url: upstreamUrl },
+    ]);
+    const reading = (state: "success" | "failure") => ({
+      headSha: world.forkMain,
+      prNumber: 2,
+      complete: true,
+      absenceDeclared: false,
+      items: [{ name: "build", state }],
+    });
+    tasks.delivery.recordChangeEvidence(id, { checks: reading("success"), ci: "green", ciAt: 2 });
+    expect.soft(list()).toEqual([
+      { number: 2, url: forkRequest.url, ci: "green" },
+      { number: 2, url: upstreamUrl },
+    ]);
+    tasks.delivery.recordPermissionRecords(id, { checkTarget: other });
+    tasks.delivery.recordChangeEvidence(id, {
+      prUrl: upstreamUrl,
+      checks: reading("failure"),
+      ci: "red",
+      ciAt: 3,
+    });
+    expect(list()).toEqual([
+      { number: 2, url: forkRequest.url, ci: "green" },
+      { number: 2, url: upstreamUrl, ci: "red" },
+    ]);
+    expect(
+      taskPullRequestsOf(tasks.changesFor(id), 2, upstreamUrl).filter((row) => row.closes),
+    ).toEqual([{ number: 2, url: upstreamUrl, ci: "red", closes: true }]);
   });
 
   it("cuts one prepared closed upstream contribution over to the fork as one route", async () => {
@@ -1410,7 +1480,7 @@ describe("approved once-per-project contribution consent", () => {
     expect(summary()).toEqual([{ number: 2, url: forkRequest.url }]);
     expect(
       tasks.changeFor(id)?.versions.find((version) => version.head === world.upstreamMain)?.checks,
-    ).toMatchObject({ formerRequest: { state: "green", snapshot: { prNumber: 1780 } } });
+    ).toMatchObject({ formerRequests: [{ state: "green", snapshot: { prNumber: 1780 } }] });
     const remote = await configuredTaskRemote(started.cwd);
     expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
       world.fork.origin,

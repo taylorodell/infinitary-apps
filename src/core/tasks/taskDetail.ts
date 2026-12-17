@@ -15,7 +15,7 @@ import { isUnstartedWork, type TaskDetail, type TaskEventView } from "@shared/ta
 import { renderKeptAppToolMentions } from "../axi/appToolWords";
 import { sameFilesOf } from "../orchestrator/reviewCarry";
 import { askReceipt } from "../storage/askStore";
-import { currentChange, taskPullRequestsOf } from "../storage/changeProjection";
+import { currentChange, reviewPage, taskPullRequestsOf } from "../storage/changeProjection";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { standingDependencyWaits } from "./dependencyWaits";
@@ -198,7 +198,11 @@ export function taskDetailOf(
   }
   // Every pull request on the task, from the changes its record keeps,
   // listed only on the record's read (INF-2490).
-  const pullRequests = taskPullRequestsOf(tasks.changesFor(id), finishingChange(options, record));
+  const pullRequests = taskPullRequestsOf(
+    tasks.changesFor(id),
+    finishingChange(options, record),
+    record.delivery?.checkTarget ? reviewPage(record.delivery.checkTarget) : record.delivery?.prUrl,
+  );
   return {
     ...view,
     ...(view.delivery && pullRequests.length > 0
@@ -304,7 +308,7 @@ function finishingChange(
   const offer = record.delivery?.completionOffers?.find(
     (entry) => entry.cardId === card.id && entry.offerId === card.offerId,
   );
-  return (offer?.shownFor ?? offer?.prNumber) === current ? current : undefined;
+  return !offer?.retired && (offer?.shownFor ?? offer?.prNumber) === current ? current : undefined;
 }
 
 /**

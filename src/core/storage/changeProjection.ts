@@ -10,7 +10,13 @@ import type {
   ChangeVersion,
 } from "@shared/change";
 import type { ChangePresentationRecord } from "@shared/changePresentation";
-import { type ForgeKind, forgeOf, hasChangeRequests, sameRequestLink } from "@shared/forge";
+import {
+  type ForgeKind,
+  forgeOf,
+  hasChangeRequests,
+  requestIdentity,
+  sameRequestLink,
+} from "@shared/forge";
 import { changeHostOf, changePageUrl } from "@shared/forgeKinds";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import type { RepoKind } from "@shared/repos";
@@ -138,6 +144,18 @@ export function placeStories(
   return { presentation: current, presentations: others.length > 0 ? others : undefined };
 }
 
+export function reviewPage(review: MergeReview): string {
+  return changePageUrl(
+    review.kind,
+    review.host,
+    [review.owner, review.name]
+      .flatMap((part) => part.split("/"))
+      .map(encodeURIComponent)
+      .join("/"),
+    review.number,
+  );
+}
+
 function reviewsOf(delivery: TaskDelivery): MergeReview[] {
   return [
     ...(delivery.mergeReviews ?? []),
@@ -167,7 +185,7 @@ type SlotOverride = ChangeOverride & { prNumber?: number; prUrl?: string };
  * number, page, label and base and the head it read with its checks, and an
  * approval of it is consent to merge that pull request, not this change.
  * Each fact names the pull request it belongs to, and the record binds it by
- * that number alone: the number group carries it, the checks are stamped
+ * that number within its repository: the number group carries it, the checks are stamped
  * with the number of the pull request they were read of
  * (`CheckSnapshot.prNumber`) and the head, state and times read with them
  * go with that stamp, a head read with no checks goes with the number group
@@ -185,7 +203,30 @@ type SlotOverride = ChangeOverride & { prNumber?: number; prUrl?: string };
 function ownFacts(delivery: TaskDelivery, branch: string, savedNumber?: number): TaskDelivery {
   const referenced = referencedNumbers(delivery, branch);
   const own: TaskDelivery = { ...delivery };
-  const numberReferenced = delivery.prNumber !== undefined && referenced.has(delivery.prNumber);
+  // The original project and its fork assign numbers independently. Only a
+  // verified page for the saved destination can disambiguate a reused number.
+  const otherHasNumber = delivery.prNumber !== undefined && referenced.has(delivery.prNumber);
+  const ownPage =
+    otherHasNumber &&
+    reviewsOf(delivery).every((review) => {
+      if (
+        review.number !== delivery.prNumber ||
+        (review.branch === branch && !isForkReview(review))
+      )
+        return true;
+      const { host, owner, name } = forgeOf(delivery.publicationOrigin);
+      return (
+        !!host &&
+        !!owner &&
+        !!name &&
+        sameRequestLink(
+          delivery.prUrl,
+          changePageUrl(review.kind, host, `${owner}/${name}`, review.number),
+        ) &&
+        !sameRequestLink(delivery.prUrl, reviewPage(review))
+      );
+    });
+  const numberReferenced = otherHasNumber && !ownPage;
   // A completion offer names the change that was current when it went up,
   // which may be another branch's pull request (INF-2490).
   own.completionOffers = delivery.completionOffers?.filter(
@@ -225,7 +266,7 @@ function ownFacts(delivery: TaskDelivery, branch: string, savedNumber?: number):
   else delete own.presentation;
   const ownNumber = (number: number | undefined): boolean =>
     number !== undefined &&
-    !referenced.has(number) &&
+    (!referenced.has(number) || (ownPage && number === delivery.prNumber)) &&
     (own.prNumber === undefined || number === own.prNumber);
   const stamp = delivery.checks?.prNumber;
   const readingOwn =
@@ -734,17 +775,7 @@ export function projectOtherChange(
       ? record.delivery.checkTarget
       : [...(delivery.mergeReviews ?? [])].sort((a, b) => b.at - a.at)[0];
   // A typed review supplies the request's repository even when the host does not send a page.
-  const page =
-    review &&
-    changePageUrl(
-      review.kind,
-      review.host,
-      [review.owner, review.name]
-        .flatMap((part) => part.split("/"))
-        .map(encodeURIComponent)
-        .join("/"),
-      number,
-    );
+  const page = review && reviewPage(review);
   const previousPage = delivery.prUrl;
   // Selection is recorded before the new reading: a URL still in the slot can belong to the previous request.
   const sameSlot = sameRequestLink(page, previousPage);
@@ -843,8 +874,12 @@ function otherBranchOf(delivery: TaskDelivery, number: number): string {
 export function taskPullRequestsOf(
   changes: readonly ChangeRecord[],
   finishing: number | undefined,
+  finishingUrl?: string,
 ): TaskPullRequest[] {
-  const lines = new Map<number, TaskPullRequest>();
+  const lines = new Map<string, TaskPullRequest>();
+  const unambiguous =
+    finishing !== undefined &&
+    changes.filter((change) => change.handle?.number === finishing).length === 1;
   for (const change of changes) {
     const number = change.handle?.number;
     if (number === undefined) continue;
@@ -858,12 +893,20 @@ export function taskPullRequestsOf(
       undefined,
     )?.checks?.state;
     const merged = change.receipt?.outcome === "merged";
-    lines.set(number, {
+    const url = change.handle?.url;
+    const key = requestIdentity(url) ?? url ?? `${change.repoId}:${number}`;
+    lines.set(key, {
       number,
       ...(change.handle?.url ? { url: change.handle.url } : {}),
       ...(ci ? { ci } : {}),
       ...(merged ? { merged: true as const } : {}),
-      ...(!merged && number === finishing ? { closes: true as const } : {}),
+      ...(!merged &&
+      number === finishing &&
+      (finishingUrl && url
+        ? sameRequestLink(url, finishingUrl) || url === finishingUrl
+        : unambiguous)
+        ? { closes: true as const }
+        : {}),
     });
   }
   return [...lines.values()].sort((a, b) => a.number - b.number);

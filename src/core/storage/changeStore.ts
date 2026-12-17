@@ -152,18 +152,20 @@ function keptChecks(
   requestReplaced: boolean,
 ): ChangeChecks | null {
   if (!stored) return fresh;
-  const { lines: storedLines, formerRequest, ...storedReading } = stored;
+  const { lines: storedLines, formerRequests, ...storedReading } = stored;
   const { lines: freshLines, ...freshReading } = fresh ?? {};
   // A snapshot alone can show a passing check. Retire it with its state and times,
   // even when the new request points at exactly the same commit.
   const historical =
-    requestReplaced && Object.keys(storedReading).length ? storedReading : formerRequest;
+    requestReplaced && Object.keys(storedReading).length
+      ? [...(formerRequests ?? []), storedReading]
+      : formerRequests;
   const reading =
     requestReplaced || Object.keys(freshReading).length ? freshReading : storedReading;
   const lines = freshLines ?? storedLines;
   return {
     ...reading,
-    ...(historical ? { formerRequest: historical } : {}),
+    ...(historical ? { formerRequests: historical } : {}),
     ...(lines ? { lines } : {}),
   };
 }
