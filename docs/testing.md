@@ -177,6 +177,9 @@ The desktop shell's own answers come from the shell's code where it runs in a pa
 A test replaces only the answers its story changes, such as a home whose person connected a subscription.
 After those reads the same core plays the short stories a test replays, each a list of the core's own pushes and the boards between them: `crewStory` sends one crewmate out and cancels it, for the crew ring's files (`tests/browser/crewOrbit.ts`).
 There is no recorded fixture: a core change that moves an answer reaches the browser tests on the next run.
+After each fresh or seeded boot, the runner stops the core and waits for workspace cleanup.
+It clears the Git host lookup that reads the old record, then closes the record and knowledge databases before removing both temporary folders.
+Windows cannot remove open SQLite files, and the runner stays alive for later boots.
 
 A story that needs a home already holding something - tasks, cards, asked messages - reads a seeded home, `seededHome(input)` (`tests/browser/freshHome.ts`).
 The `seededHome` browser command boots a real core the same way, after the test's own seed module, `tests/helpers/browserHomes/<the test file's name>.ts`, has written the folder through the core's own stores, as a journey seeded its userData before the launch.
