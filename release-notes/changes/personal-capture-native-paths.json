@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "personal-capture-native-paths",
+      "reason": "Only the personal panel capture test changes. It checks both saved pictures against their full native paths on Windows and POSIX."
+    }
+  ]
+}
