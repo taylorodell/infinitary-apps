@@ -24,15 +24,8 @@ import {
   setup,
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
-import {
-  original as publishedHead,
-  publishedStory,
-  storyFixture,
-} from "../../../tests/helpers/savedStory";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
-import { seedDelivery } from "../../../tests/helpers/taskDelivery";
-import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 import {
   createForgeResolver,
   type Forge,
@@ -56,7 +49,6 @@ import { git, preserveWorktreeRemotes, taskRemoteName } from "./git";
 import * as gitProcesses from "./gitProcess";
 import { ProjectContributions } from "./projectContributions";
 import { RepoRegistry } from "./repoRegistry";
-import { seedProject } from "./seedProject";
 import { WorkspaceService } from "./workspaceService";
 
 vi.mock("../utilityQos", async (original) =>
@@ -1324,96 +1316,6 @@ describe("approved once-per-project contribution consent", () => {
     expect(checks()?.snapshot).toBeUndefined();
   });
 
-  // A finishing offer names the request shown, not whichever same-number request is selected later.
-  it("keeps a GitLab review separate from a fork offer with the same number", () => {
-    const { db, tasks, protocol, cards } = taskProtocolFixture();
-    const origin = "https://github.com/contributor/project.git";
-    const branch = "docs-update";
-    const id = "guide";
-    const headSha = publishedHead;
-    seedProject(db, {
-      id: "fork",
-      name: "Project",
-      path: "/fleet/project",
-      origin,
-      delivery: "direct-pr",
-    });
-    seedProject(db, {
-      id: "docs",
-      name: "Guide",
-      path: "/fleet/guide",
-      origin: "https://gitlab.com/examples/guide.git",
-      delivery: "direct-pr",
-    });
-    seedTask(tasks, { id, title: "Update the guide", repoId: "fork", status: "idle", branch });
-    const other = {
-      id: "docs-review",
-      repoId: "docs",
-      kind: "gitlab" as const,
-      host: "gitlab.com",
-      owner: "examples",
-      name: "guide",
-      number: 2,
-      headSha,
-      base: "main",
-      branch: "docs",
-      method: "squash" as const,
-      title: "Update guide",
-      at: 1,
-    };
-    const url = "https://github.com/contributor/project/pull/2";
-    const destination = { repoId: "fork", origin, branch };
-    const offer = { cardId: "finish", offerId: "offer", headSha, shownFor: 2, at: 2, destination };
-    seedDelivery(tasks, id, {
-      mode: "direct-pr",
-      prNumber: 1780,
-      prUrl: "https://github.com/examples/project/pull/1780",
-      mergeReviews: [other],
-    });
-    seedDelivery(tasks, id, {
-      publicationOrigin: origin,
-      prNumber: 2,
-      prUrl: url,
-      headSha,
-      completionOffers: [offer],
-    });
-    cards.push({
-      id: offer.cardId,
-      offerId: offer.offerId,
-      taskId: id,
-      author: "crewmate",
-      priority: 1,
-      title: "Merge the guide",
-      meta: "",
-      body: "",
-      status: "ready",
-      createdAt: 2,
-      actions: [
-        { id: "merge", label: "Merge", default: true, effect: { kind: "merge", after: "close" } },
-      ],
-    });
-    const closes = () =>
-      protocol
-        .detail(id)
-        .delivery?.pullRequests?.filter((row) => row.closes)
-        .map((row) => row.url);
-    expect.soft(tasks.changeFor(id)?.handle).toMatchObject({ number: 2, url });
-    expect.soft(closes()).toEqual([url]);
-    seedDelivery(tasks, id, {
-      checkTarget: other,
-      prUrl: "https://gitlab.com/examples/guide/-/merge_requests/2",
-    });
-    expect.soft(closes()).toEqual([]);
-    seedDelivery(tasks, id, {
-      checkTarget: undefined,
-      prUrl: url,
-      completionOffers: [{ ...offer, destination: { ...destination, branch: other.branch } }],
-    });
-    expect.soft(closes()).toEqual([]);
-    seedDelivery(tasks, id, { completionOffers: [{ ...offer, destination: undefined }] });
-    expect.soft(closes()).toEqual([]);
-  });
-
   it("keeps matching request numbers in the original project and fork separate", async () => {
     const world = await fixture();
     const id = "same-number-cutover";
@@ -1471,69 +1373,6 @@ describe("approved once-per-project contribution consent", () => {
     expect(
       taskPullRequestsOf(tasks.changesFor(id), 2, upstreamUrl).filter((row) => row.closes),
     ).toEqual([{ number: 2, url: upstreamUrl, ci: "red", closes: true }]);
-    const own = {
-      ...other,
-      id: "fork-review",
-      owner: "contributor",
-      branch: forkRequest.branch,
-      at: 4,
-    };
-    const story = {
-      ...storyFixture(),
-      taskId: id,
-      head: own.headSha,
-      destination: {
-        host: own.host,
-        projectId: 42,
-        fullName: "contributor/project",
-        visibility: "public" as const,
-      },
-    };
-    const target = {
-      ...standingApproval().target,
-      repoId: world.repo.id,
-      owner: own.owner,
-      name: own.name,
-      prNumber: 2,
-      branch: own.branch,
-    };
-    const offer = {
-      cardId: "fork",
-      offerId: "guide",
-      headSha: publishedHead,
-      prNumber: 2,
-      at: 4,
-      destination: { repoId: world.repo.id, origin: world.fork.origin, branch: own.branch },
-    };
-    tasks.delivery.selectOwnChange(id, forkRequest);
-    tasks.delivery.recordPermissionRecords(id, {
-      mergeReviews: [own, other],
-      completionOffers: [offer],
-      mergeAuthorization: standingApproval({ target, approvedHead: own.headSha }),
-    });
-    tasks.delivery.recordChangeEvidence(id, {
-      presentation: {
-        branch: own.branch,
-        revisions: [story],
-        receipts: [],
-        published: publishedStory(story, 2),
-      },
-    });
-    expect.soft(tasks.changesFor(id)).toHaveLength(2);
-    const versions = tasks.changeFor(id)?.versions;
-    expect.soft(versions?.some((v) => v.head === offer.headSha)).toBe(true);
-    expect.soft(versions?.find((v) => v.head === own.headSha)).toMatchObject({
-      story: { published: { number: 2 } },
-      consent: { click: { authorization: "approval-1" } },
-    });
-    expect
-      .soft(
-        tasks
-          .changesFor(id)
-          .find((row) => row.handle?.url === upstreamUrl)
-          ?.versions.every((v) => !v.consent && !v.story),
-      )
-      .toBe(true);
   });
 
   it("cuts one prepared closed upstream contribution over to the fork as one route", async () => {

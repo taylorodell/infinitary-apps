@@ -841,11 +841,15 @@ export function projectOtherChange(
   };
 }
 
-/** A batch number may also name an outstanding change in another managed project. */
+/** DoneClose checks the selected request first, then the newest review, to exclude the project's batch. */
 export function otherChangeRepoId(record: TaskRecord, number: number): string | undefined {
-  return otherChanges(record).find(
-    (review) => review.number === number && review.repoId && review.repoId !== record.repoId,
-  )?.repoId;
+  if (!record.delivery) return undefined;
+  const review =
+    (record.delivery.checkTarget?.number === number ? record.delivery.checkTarget : undefined) ??
+    reviewsOf(record.delivery)
+      .filter((entry) => entry.number === number)
+      .sort((a, b) => b.at - a.at)[0];
+  return review?.repoId && review.repoId !== record.repoId ? review.repoId : undefined;
 }
 
 /**

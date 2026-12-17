@@ -291,7 +291,7 @@ export function taskDetailOf(
  * closes the task. None otherwise.
  */
 function finishingChange(
-  options: Pick<TaskProtocolOptions, "cards">,
+  options: Pick<TaskProtocolOptions, "cards" | "repos">,
   record: TaskRecord,
 ): { number: number; url?: string } | undefined {
   const { number, branch } = currentChange(record.delivery, record.branch);
@@ -318,7 +318,8 @@ function finishingChange(
   const target = record.delivery?.checkTarget;
   if (destination.branch !== branch || destination.repoId !== (target?.repoId ?? record.repoId))
     return undefined;
-  const url = originPage(destination.origin, number, target?.kind);
+  const forge = target?.kind ?? options.repos.get(destination.repoId)?.host?.kind;
+  const url = originPage(destination.origin, number, forge);
   return url && sameRequestLink(url, target ? reviewPage(target) : record.delivery?.prUrl)
     ? { number, url }
     : undefined;
