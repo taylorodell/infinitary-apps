@@ -33,7 +33,7 @@
  * dropped still gets a full check and an alpha.
  */
 import { readdir, readFile } from "node:fs/promises";
-import { posix } from "node:path";
+import { join, relative, sep } from "node:path";
 import {
   BATCH_PULL_RUN,
   batchPullTree,
@@ -53,10 +53,10 @@ import { batchFirstTry, ranMainCheck } from "./main-alpha-proof.mjs";
  */
 export async function readCheckFiles(root) {
   const files = new Map();
-  for (const entry of await readdir(posix.join(root, ".github"), { recursive: true, withFileTypes: true })) {
+  for (const entry of await readdir(join(root, ".github"), { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
-    const path = posix.relative(root, posix.join(entry.parentPath ?? entry.path, entry.name));
-    files.set(path, await readFile(posix.join(root, path), "utf8"));
+    const path = join(entry.parentPath ?? entry.path, entry.name);
+    files.set(relative(root, path).split(sep).join("/"), await readFile(path, "utf8"));
   }
   return files;
 }

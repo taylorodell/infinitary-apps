@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "windows-batch-check-paths",
+      "reason": "Only the repository’s batch verification script changes how it matches workflow and action paths on Windows."
+    }
+  ]
+}
