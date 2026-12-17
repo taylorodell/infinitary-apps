@@ -285,7 +285,7 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   For an automatic alpha it is the successful rolling-main run's exact `head_sha`; a manual alpha names its `candidate`, and a stable names the `promote`d alpha's own commit ("Promoting an alpha").
   The verify lanes, the update check, the signing job and the source tag use exactly it, and the targets file records it.
 - **One candidate.**
-  A `main` workflow run that passed automatically starts an alpha: its last job dispatches `release.yml` with its exact source as the candidate and its run as `main_run` and `main_run_number` ("Cutting an alpha").
+  In release-enabled mode, a passing `main` push automatically starts an alpha: its last job dispatches `release.yml` with its exact source as the candidate and its run as `main_run` and `main_run_number` ("Cutting an alpha").
   A manually dispatched live alpha still requires a full candidate commit id.
   `verified_main_run` is the recovery route for reusing a successful exact-source main run, not an unchecked skip switch.
   The resolver refuses it unless `git diff --name-only $(git merge-base <candidate> origin/main) <candidate>` lies under `release-notes/`: its code is exactly main's at the commit the review started from.
@@ -534,7 +534,8 @@ After that setup, a separately authorized alpha proves public fetch-back, both t
 
 ## Cutting an alpha
 
-A rolling `main.yml` run that passed automatically starts an alpha at that exact commit (INF-2259, the captain's accepted override).
+A release-enabled rolling `main.yml` run that passed automatically starts an alpha at that exact commit (INF-2259, the captain's accepted override).
+On `taylorodell/infinitary-apps`, main verification neither waits for nor dispatches a rolling alpha (`docs/testing.md`, "Main's desktop release check").
 The alpha cuts only when no earlier alpha is still being cut, no stable is being promoted or rehearsed, and something the desktop app is built from changed since the previous release ("An alpha with nothing new to build", below).
 Main's last job, once every check before it passed, dispatches `release.yml` with `channel` alpha, the checked source as `candidate`, and its own run as `main_run` and `main_run_number`.
 It starts the cut by dispatch, naming its own run, rather than by a completion trigger on `release.yml` (INF-3738).
@@ -544,7 +545,7 @@ A source the swept batch checked with every journey runs no part: the batch alre
 A source a batch only partly covered, because it changed its own check and did not pass every lane on its first try, runs only the journey lanes that batch did not pass on its first try (`docs/testing.md`, "The swept batch").
 Main runs no phone check ("An alpha does not wait on the phone check", below).
 A failed, cancelled or incomplete main run cuts nothing; main's waiting-version coalescing and fix-forward process stay unchanged.
-A push that merged an outside contributor's pull request cuts no alpha of its own: its main run leaves it to the next batch and ends cancelled, and the next batch's alpha ships it (`docs/testing.md`, "Main's desktop release check").
+An outside merge that main leaves to the next batch ends cancelled without a cut; in release-enabled mode, the next batch's alpha ships it (`docs/testing.md`, "Main's desktop release check").
 
 1. **Validate the completed run.**
    The resolver reads the completed successful trusted main run, started by a push or, before this project merged in batches of the person's own, by its team queue's after-merge signal, and every latest per-job execution from GitHub.
@@ -595,7 +596,7 @@ Main's full check still runs on every merge that changes more than the phone app
 Skipped runs leave gaps in the alpha numbers, which already skip run numbers.
 Manual alpha requests, recoveries, rehearsals and stable promotions never skip.
 
-Main's next check waits while an alpha is cut, so merges made meanwhile queue and are checked together once the cut ends (`docs/testing.md`, "Main's desktop release check").
+In release-enabled mode, main's next check waits while an alpha is cut, so merges made meanwhile queue and are checked together once the cut ends (`docs/testing.md`, "Main's desktop release check").
 Each rolling alpha run is named "Alpha from main run N" after the main run it cuts from, which is how that wait and the alpha's own gate find it: every release run starts by dispatch, so only the name tells a rolling alpha apart.
 It runs in the concurrency group `rolling-alpha-from-main-run-N`, where that wait sits on no machine until the run ends; no other release run shares the group.
 
@@ -603,7 +604,8 @@ It runs in the concurrency group `rolling-alpha-from-main-run-N`, where that wai
 
 The captain can pause the automatic pipeline and resume it later (PERS-51, the captain: "add a "pause/resume" button on the rolling alpha panel for me to pause/resume the rolling pipeline manually").
 The pause is the repository variable `ROLLING_ALPHA_PAUSED`: `true` pauses, and any other value or no variable leaves the pipeline running.
-While it is `true`:
+The fork's check-only `main.yml` does not read this variable.
+In release-enabled mode, while it is `true`:
 
 1. **Main checks stop.**
    A main check a push started cancels itself in its first job, `alpha-wait.yml`, before any other check behind it starts, and its summary says "Paused by the captain".

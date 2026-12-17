@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "fork-main-check-only",
+      "reason": "Fork-only CI routing keeps release orchestration out of main verification without changing app behavior."
+    }
+  ]
+}

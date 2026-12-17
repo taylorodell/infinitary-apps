@@ -870,7 +870,10 @@ Its length has two lines, the captain's picks, built as the prompt budget's two 
 ## Main's desktop release check
 
 Main's check is the desktop app's release check (INF-2498, the captain: "the main check should be clarified to be specifically about the desktop app's release").
-Its passing run is what the desktop app's alpha is cut from; the phone app releases through its own checks (`ios-release.yml`).
+In the release-enabled repository, its passing run is what the desktop app's alpha is cut from; the phone app releases through its own checks (`ios-release.yml`).
+On `taylorodell/infinitary-apps`, `main.yml` is check-only: it skips both `alpha-wait` and alpha dispatch without reading release history or honoring the rolling alpha pause.
+The fork still sorts pushes against batch proof, records covered and partial results, defers outside merges as before, and runs the desktop and Linux startup checks that lack batch coverage.
+Manual requests run the full check in both modes and never dispatch an alpha.
 A push to `main` starts `main.yml` (INF-2146, the captain's approved plan, direction B), which calls the full check for files no merge batch built ("The swept batch").
 A batch merges with the person's own sign-in, so its merge is a push like any other and starts the run itself.
 Beside the full check it calls `linux-startup.yml`, the Linux automatic startup fixtures (INF-2441); a push the swept batch covered runs neither, since the batch ran both.
@@ -884,7 +887,7 @@ It runs no old journey set (INF-2480, the captain: "old set at the release check
 It replaces the nightly full check, which requested it and the phone check on `main` once a night.
 Main runs no phone check (INF-2492, the captain: "remove phone check from main altogether. we run all phone check parts at release"): `ios-release.yml` calls `phone.yml` at its resolved source before each TestFlight upload, which runs every part on the iPhone and the parts about the iPad and the iPhone Duo on each, in one job from one build.
 The workflow's concurrency group never cancels a run in progress, so GitHub keeps the running run and at most one waiting run; a newer push replaces the waiting one, and a burst of merges is checked once at its newest version.
-No check starts while the previous check's alpha is being cut (INF-2465, the captain: "i want to make it so that the next main check keeps queueing all merges until the alpha is actually cut successfully, not while the alpha cut is still happening").
+In release-enabled mode, no check starts while the previous check's alpha is being cut (INF-2465, the captain: "i want to make it so that the next main check keeps queueing all merges until the alpha is actually cut successfully, not while the alpha cut is still happening").
 The run's wait, `alpha-wait.yml`, lists the rolling alpha runs by the name `release.yml` gives them ("Alpha from main run N") and waits while any is still running, including one re-run after it ended.
 It also waits for the alpha cut from the newest earlier main run that passed, which that run's last job dispatched (`docs/alpha.md`, "Cutting an alpha"); a failed run dispatches none.
 The wait holds no machine while an alpha is cut, and nobody waits longer for it (INF-2834, the captain's pick: "Make main's wait for an alpha cut hold no machine").
@@ -894,13 +897,15 @@ An alpha run that holds no group, such as one started before the groups, is stil
 A failed cut ends the wait too, so it never holds main's fixes; an alpha run that never started holds nothing after ten minutes, and that polling ends before GitHub's six-hour job limit.
 Its scripts ask GitHub again after a server error, the answer GitHub gives a request that takes it more than ten seconds, so one slow answer does not fail main's check.
 While it waits, merges keep queueing in the one waiting run; when main moved meanwhile, the run cancels itself, so the waiting run checks every merge at once.
-While the captain has paused the rolling pipeline, a run a push started cancels itself in that first job, and the next merge after Resume starts the run that covers the pause (`docs/alpha.md`, "Pausing the rolling pipeline").
+In release-enabled mode, a run started by a push during a rolling pipeline pause cancels itself in that first job, and the next merge after Resume starts the run that covers the pause (`docs/alpha.md`, "Pausing the rolling pipeline").
 A push that merged an outside contributor's pull request is left to the next batch (INF-6982, the captain: "make outside PRs not trigger this at all, and simply ride my next alpha cut from my batches").
 The `sort` job reads it as outside when the merged pull request's head is in another copy of the project, or in one since deleted, and main's newest push run at the commit before it ended `success` or `failure`, or was itself left to the next batch (`scripts/batch.mjs`).
 The run then shows the job `Main push · Left to the next batch (pull request N)`, which writes a summary and cancels the run the way a paused one does, so no check, Linux startup or alpha starts.
-It ends cancelled rather than passed: main's green mark stays on a version a main check ran, and the next run's alpha wait looks for no alpha this run would have started.
-The next batch, combined on top of `main`, checks the outside change with its own, and that batch's alpha ships it; a failure the two cause only together holds that batch, whose repair fixes forward.
-When the commit before it was never accounted for, such as a batch whose waiting run a newer push replaced, or a docs-only push that started no run, the push gets the full check and its alpha, as before.
+It ends cancelled rather than passed, so main's green mark stays on a version a main check ran.
+In release-enabled mode, the next run's alpha wait looks for no alpha this run would have started.
+The next batch, combined on top of `main`, checks the outside change with its own, and a failure the two cause only together holds that batch for repair.
+In release-enabled mode, that batch's alpha ships the change.
+When the commit before it was never accounted for, such as a batch whose waiting run a newer push replaced, or a docs-only push that started no run, the push gets the full check and, in release-enabled mode, its alpha.
 The newest passing run of `main.yml` is main's green mark: its commit is the newest version main's full check passed, and no other record names it.
 An untagged journey that fails fails the alpha cut from that run, which publishes nothing, while main's mark still moves (`docs/alpha.md`, "Failed alpha checks").
 A failed run fails on the version it checked, which can be older than `main`'s head, so a repair reads that run and the range of commits since the newest passing one.
@@ -908,7 +913,7 @@ Merging continues while a run is red.
 A red run reaches the crew through the captain's own Automation rules on GitHub's event "A workflow run fails", for the workflows `main` and `release` on the branch `main` (`docs/integrations.md`, "GitHub's events"): its words start one repair crewmate under the main repair direction, or steer the repair already open, and the app's code names no repair (INF-2146).
 The repair fixes forward, and a revert is the last resort, on the captain's click.
 A failed journey fails the alpha's run, `release.yml`'s "Alpha from main run N", not main's, so a rule watches `release` too (the captain on INF-2508: "Yes: watch the release workflow on main too").
-A successful completed main run automatically starts an alpha at that exact source, not a newer main head (`docs/alpha.md`, "Cutting an alpha").
+A successful release-enabled main push automatically starts an alpha at that exact source, not a newer main head (`docs/alpha.md`, "Cutting an alpha").
 That alpha ends green without cutting while an earlier alpha is still being cut or a stable is being promoted or rehearsed, or when nothing the desktop app is built from changed since the previous release (`docs/alpha.md`, "An alpha with nothing new to build").
 The alpha reuses main's checks after reading both owners and every latest per-job result on that exact source, and runs every journey itself unless the swept batch ran them ("The swept batch"); release-specific gates still run.
 Ordinary CI starts nothing on a push to `main`: the full check's `linux-checks` lane and its Linux test groups run the same typecheck, lint, build and every unit, integration and probe test, so the five jobs ran them twice (INF-2340, the captain's route "drop-ci-main").
@@ -948,8 +953,8 @@ A push with that token starts no run, so the app takes the commit as the batch's
 A version that already carries the trailer is not regenerated again, so its checks read whether the generators agree with it, and a generator that changed a file not marked generated fails the first job, naming the file.
 The same job then runs the catalog check, the Keyboard page check and the docs site's languages check on the regenerated files (`scripts/languages-check.sh`, the captain's pick in the daily velocity review of 2026-12-08: "check languages and messages in the batch's first job"), so a batch whose changes together leave a word, a page or a phone message file out of step in some language fails a few minutes in and every other job skips, rather than failing in the code checks while every lane runs on until the stop; `pnpm check` runs them again in the code checks.
 The release notes check counts that commit as no change of its own (`docs/release-notes.md`).
-The sweep is `verify.yml` with every journey and without the phone check, the whole check an alpha reuses: an alpha from a merge it checked runs no lane itself (the captain on INF-2508: "Keep every journey in the batch, and let an alpha reuse them").
-A sweep without every journey's complete set still lends its Linux checks and Mac lanes, and the alpha then runs every journey itself (INF-2480; `scripts/main-alpha-proof.mjs`).
+The sweep is `verify.yml` with every journey and without the phone check: in release-enabled mode, an alpha from a merge the sweep checked runs no lane itself (the captain on INF-2508: "Keep every journey in the batch, and let an alpha reuse them").
+In release-enabled mode, a sweep without every journey's complete set still lends its Linux checks and Mac lanes, and the alpha then runs every journey itself (INF-2480; `scripts/main-alpha-proof.mjs`).
 Its eight Linux test groups use `LINUX_RUNNER`, the PC-only queue, then hosted Ubuntu when unset; they do not use `LINUX_QUEUES.checks`, whose mixed fleet includes guests without Chromium dependencies; its other Linux jobs stay hosted.
 The Mac lanes (the two native jobs, seven parallel journeys groups and the first nine desktop groups) run on GitHub's `macos-15`, which runs up to 50 of the organization's Mac jobs at once, so the project's compute Macs are left to phone checks and the tenth desktop group ("E2E scheduling and launch diagnostics").
 Beside it, the `critical-path` job runs the critical path on the same version on GitHub's hosted Linux ("The critical path"), so the batch's check runs it whatever part of the full check the sweep runs (the captain, on INF-2508: "the e2e journey + browser tests should all run during the sweep batch").
@@ -1004,16 +1009,16 @@ A pull request's run reads its workflows and their actions from the pull request
 Those jobs are `verify.yml`'s request, its Linux checks and Mac lanes as the alpha's proof reads them, and the Linux startup fixtures (`ranMainCheck` in `scripts/main-alpha-proof.mjs`), each passed on its own, with no confirm or Mac allocation retry standing in, since a batch that changed its check files chose those verdicts too.
 Main's full check reads `verify.yml` and every action at the same version, so rerunning it after such a run would only roll the same tests again.
 Any other such push is partly covered: a run passed on exactly these files, so every lane it passed on its first try passed on them with no confirm or retry standing in, and only the rest runs again.
-The lanes are `scripts/check-lanes.mjs`'s: the Linux checks, the two Mac native lanes (`mac`, the replay gate and package, and `mac-unit`, the Mac's unit files), each Linux test group and the Linux startup fixtures, which main's full check runs, and the journey lanes, the Mac's parallel and two desktop groups and the sixteen Linux journey groups, ten serial and six parallel, which the alpha runs.
+The lanes are `scripts/check-lanes.mjs`'s: the Linux checks, the two Mac native lanes (`mac`, the replay gate and package, and `mac-unit`, the Mac's unit files), each Linux test group and the Linux startup fixtures, which main's full check runs, and the journey lanes, the Mac's parallel and two desktop groups and the sixteen Linux journey groups, ten serial and six parallel, which are selected for the alpha only in release-enabled mode.
 A run split into another count of groups than now, such as one from before a kind took more groups, passes every lane of that kind once its whole split passed, and one from before the Mac's unit files left the native job passes both native lanes with that one job (`lanesPassed`).
 The sort names the lanes main's full check runs that the run did not pass on its first try, and separately the journey lanes it did not pass on its first try (`sortBatchPull` in `scripts/batch.mjs`).
 A job named `Main push · Partly covered by batch run N` then stands beside main's check, which calls `verify.yml` with only those lanes in its `lanes` list, keeps its in-group confirm (INF-8478), and runs the startup fixtures only when they are named; its summary lists them, and when it names none, no lane runs.
-The alpha then runs only the named journey lanes ("Cutting an alpha" in `docs/alpha.md`).
+In release-enabled mode, the alpha then runs only the named journey lanes ("Cutting an alpha" in `docs/alpha.md`).
 `verify.yml`'s `lanes` list selects its lane matrix, its Linux test groups and its Linux journey groups by those ids (`selectLanes`), and an id no lane has fails the call instead of running fewer lanes; its Linux test groups and `source-journeys.yml`'s full suite list the same groups as the catalog, which `tests/release-workflows-verification.test.ts` holds equal, since a workflow's matrix cannot read a script.
 The files that run reads are `batch-pull-request.yml` and every file under `.github/` that a file it reads names outside a comment, in a `uses`, a sparse checkout or a command, read the same way in turn, a named folder with every file in it (`batchRunCheckFiles`).
 They are read from the pushed version, which is the batch's whenever a run passed on its tree, and they include what a job of that run could reach even when it did not start.
 A changed file only the Windows check drives, its workflow `windows.yml` and the actions that workflow names in a `uses` which no other file of the run reads (`windowsOnlyCheckFiles`), keeps the push covered too: the batch's run started the Windows check on its own version, since `scripts/windows-paths.ts` counts those files as its own, and chose nothing else of its checks.
-A changed file under `.github/` that run never reads, such as `release.yml`, `main.yml` or `ci.yml`, chose nothing of the batch's check, so the push stays covered and the alpha reuses the batch's journeys.
+A changed file under `.github/` that run never reads, such as `release.yml`, `main.yml` or `ci.yml`, chose nothing of the batch's check, so the push stays covered and any alpha in release-enabled mode reuses the batch's journeys.
 A file list GitHub cut short counts as a changed check file.
 Anything else gets the full check: a commit that merged no batch pull request, such as a pull request merged through its own review or a commit pushed by hand, and a batch merged after `main` moved under it, since the pushed files are then not the ones the batch checked.
 The sort writes why it sorted the push, in one sentence, to its run's summary and as a notice, such as the changed check files it read or that GitHub named no pull request the commit merged.

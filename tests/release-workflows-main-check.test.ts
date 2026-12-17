@@ -8,6 +8,7 @@ import { runJobNames } from "./helpers/ciJobNames";
 import {
   githubScript,
   hookedClient,
+  jobStarts,
   loadYamlFile,
   read,
   root,
@@ -227,6 +228,166 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     expect(workflowString(gate?.env?.INFINITARY_PHONE_STOP_EARLY ?? "", chosen)).toBe("0");
   });
 
+  // INA-45 part 3: both release operations are off on the fork, but a
+  // skipped wait is not evidence that the batch markers or tests can skip.
+  it.each([
+    [
+      "fork with release history HTTP 404",
+      "fork",
+      "push",
+      "full",
+      "failure",
+      "",
+      "",
+      ["sort", "verify", "startup"],
+    ],
+    [
+      "fork with rolling pause set",
+      "fork",
+      "push",
+      "full",
+      "cancelled",
+      "",
+      "",
+      ["sort", "verify", "startup"],
+    ],
+    [
+      "fork covered batch",
+      "fork",
+      "push",
+      "covered",
+      "failure",
+      "[]",
+      "false",
+      ["sort", "covered"],
+    ],
+    [
+      "fork partial batch missing browser and startup",
+      "fork",
+      "push",
+      "partial",
+      "failure",
+      '["browser"]',
+      "true",
+      ["sort", "partial", "verify", "startup"],
+    ],
+    [
+      "fork partial batch missing only startup",
+      "fork",
+      "push",
+      "partial",
+      "failure",
+      "[]",
+      "true",
+      ["sort", "partial", "startup"],
+    ],
+    ["fork outside merge", "fork", "push", "outside", "failure", "", "", ["sort", "outside"]],
+    [
+      "fork manual check",
+      "fork",
+      "workflow_dispatch",
+      "full",
+      "failure",
+      "",
+      "",
+      ["sort", "verify", "startup"],
+    ],
+    [
+      "release-enabled with release history HTTP 404",
+      "release",
+      "push",
+      "full",
+      "failure",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup"],
+    ],
+    [
+      "release-enabled with no proof from sort",
+      "release",
+      "push",
+      "",
+      "success",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup"],
+    ],
+    [
+      "release-enabled with passed full check",
+      "release",
+      "push",
+      "full",
+      "success",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup", "alpha"],
+    ],
+    [
+      "release-enabled while paused",
+      "release",
+      "push",
+      "full",
+      "cancelled",
+      "",
+      "",
+      ["alpha-wait", "sort"],
+    ],
+    [
+      "release-enabled manual check while paused",
+      "release",
+      "workflow_dispatch",
+      "full",
+      "success",
+      "",
+      "",
+      ["alpha-wait", "sort", "verify", "startup"],
+    ],
+  ] as const)(
+    "routes main jobs for %s",
+    (_label, mode, event_name, kind, wait, lanes, startup, expected) => {
+      const main = loadYamlFile(".github/workflows/main.yml") as {
+        jobs: Record<
+          string,
+          { if?: string; needs?: string | string[]; with?: Record<string, string> }
+        >;
+      };
+      const results = new Map<string, string>();
+      const started: string[] = [];
+      for (const [id, job] of Object.entries(main.jobs)) {
+        const dependencies = [job.needs ?? []].flat().map((dependency) => {
+          const result = results.get(dependency);
+          if (!result) throw new Error(`Missing result for ${dependency} before ${id}`);
+          return result;
+        });
+        const contexts = {
+          github: {
+            repository:
+              mode === "fork" ? "taylorodell/infinitary-apps" : "infinitary-labs/infinitary-apps",
+            event_name,
+          },
+          needs: { sort: { outputs: { kind, lanes, startup, batch: "47594742496" } } },
+        };
+        if (
+          !jobStarts(job.if ?? "true", contexts, {
+            success: dependencies.every((result) => result === "success"),
+            failure: dependencies.includes("failure"),
+            cancelled: dependencies.includes("cancelled"),
+            always: true,
+          })
+        ) {
+          results.set(id, "skipped");
+          continue;
+        }
+        started.push(id);
+        results.set(id, id === "alpha-wait" ? wait : id === "outside" ? "cancelled" : "success");
+        if (id === "verify" && kind === "partial") {
+          expect(workflowString(job.with?.lanes ?? "", contexts)).toBe('["browser"]');
+        }
+      }
+      expect(started).toEqual(expected);
+    },
+  );
+
   /**
    * INF-6982, the captain: "make outside PRs not trigger this at all, and
    * simply ride my next alpha cut from my batches". On a push the sort left
@@ -318,6 +479,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     expect(summaries[0]).toBe("Left to the next batch");
     expect(summaries.join("\n")).toContain("#93");
     expect(summaries.join("\n")).toContain(sha);
+    expect(summaries.join("\n")).toContain("In release-enabled mode, its alpha also ships it.");
   });
 
   /**
@@ -785,7 +947,7 @@ describe("main's check of a push a batch partly covered", () => {
     // run's six Linux serial groups stand for none of today's ten alone, so
     // the alpha reruns the whole serial lane (INF-10880).
     expect(summaries.join("\n")).toContain(
-      "so main reruns only the lanes it did not pass on its first try: browser; the alpha reruns the journey lanes it did not pass on its first try: linux-serial-1, linux-serial-2, linux-serial-3, linux-serial-4, linux-serial-5, linux-serial-6, linux-serial-7, linux-serial-8, linux-serial-9, linux-serial-10.",
+      "so main reruns only the lanes it did not pass on its first try: browser; in release-enabled mode, the alpha reruns the journey lanes it did not pass on its first try: linux-serial-1, linux-serial-2, linux-serial-3, linux-serial-4, linux-serial-5, linux-serial-6, linux-serial-7, linux-serial-8, linux-serial-9, linux-serial-10.",
     );
 
     // The run shows the batch run's name, Browser tests alone, which
