@@ -246,8 +246,10 @@ export function computerMoveHome() {
       tasks: h0.tasks,
     });
     const { repo } = await h0.repos.setup({ kind: "init", name: "meter" });
+    // The LF policy must travel with the commit: each destination makes a fresh clone.
+    writeFileSync(join(repo.path, ".gitattributes"), "*.ts text eol=lf\n");
     writeFileSync(join(repo.path, "meter.ts"), "export const unit = 'kWh';\n");
-    await git(repo.path, ["add", "meter.ts"]);
+    await git(repo.path, ["add", ".gitattributes", "meter.ts"]);
     await git(repo.path, [...author, "commit", "--quiet", "-m", "chore: start"]);
     const remote = join(scratchDir("infinitary-move-origin-"), "origin.git");
     await git(dirname(remote), ["init", "--bare", "--initial-branch=main", remote]);
