@@ -23,6 +23,7 @@ import { createKeyIdentity } from "./devices/identity";
 import { RemoteLoginRefusedError } from "./devices/remoteLogin";
 import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
+import { configureGitSignIn } from "./hostEnv";
 import { type Core, startCore } from "./index";
 import { KnowledgeService } from "./knowledge/knowledgeService";
 import { cutOffOnce } from "./orchestrator/outageWakes";
@@ -31,6 +32,7 @@ import { createAppTools } from "./pi/appTools";
 import { EMIT_CARD_TOOL } from "./pi/cardTool";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import type { PlacedSessions } from "./placed/placedSessions";
+import { hostPlatform } from "./platform";
 import { PluginRecords } from "./plugins/pluginRecords";
 import { PlacedWorkScores } from "./routing/placedWork";
 import { offerInUse } from "./runbooks/runbooks";
@@ -49,6 +51,23 @@ import { WorkspaceService } from "./workspace/workspaceService";
 vi.mock("./utilityQos", async (importOriginal) =>
   (await import("../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+async function disposeBoot(core: Core | undefined): Promise<void> {
+  try {
+    await core?.dispose();
+    // A dropped task can still be resetting its working copy or removing its trash.
+    await core?.services.workspace.poolSettled();
+    await core?.services.workspace.deletionsSettled();
+  } finally {
+    await catalogRefreshesSettled();
+    // The next boot builds child environments before it installs its own Git
+    // host lookup. Detach this one before closing the record it reads.
+    configureGitSignIn(undefined);
+    // Node stays alive between boots. Windows cannot unlink open SQLite files.
+    core?.services.knowledge?.close();
+    core?.services.recordDatabase.close();
+  }
+}
 
 /**
  * What the whole core does at boot, by build and by what an earlier run
@@ -81,14 +100,19 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
   }
 
   afterEach(async () => {
-    await core?.dispose();
-    core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
-    rmSync(quotaDir, { recursive: true, force: true });
-    delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
-    delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_URL;
-    delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_MODEL;
+    try {
+      await disposeBoot(core);
+    } finally {
+      core = undefined;
+      delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
+      delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_URL;
+      delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_MODEL;
+      try {
+        rmSync(userDataDir, { recursive: true, force: true });
+      } finally {
+        rmSync(quotaDir, { recursive: true, force: true });
+      }
+    }
   });
 
   // Regression: service composition must honor the host's optional reader capability.
@@ -315,30 +339,35 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       expect(Object.hasOwn(emitCard.parameters.properties, "browser_button")).toBe(hasBrowser);
       // So does its request that the captain take the browser over.
       expect(Object.hasOwn(emitCard.parameters.properties, "browser_handoff")).toBe(hasBrowser);
-      booted.dispose();
+      await disposeBoot(booted);
       core = undefined;
-      await catalogRefreshesSettled();
     }
   });
 
-  it("every build offers every device channel and card, packaged or not", async () => {
-    for (const packaged of [true, false]) {
+  it.each([true, false])(
+    "every build offers every device channel and card (packaged: %s)",
+    async (packaged) => {
       const booted = await boot(packaged, false);
       // + A phone too, now the phone app is on TestFlight (the captain's
       // "Show it now, as you chose for TestFlight", INF-279).
       expect(await booted.dispatch("inf:devices:shown", [])).toEqual({
         shown: true,
       });
-      // Joining by a command: another user on this Mac runs this one.
-      await expect(
-        booted.dispatch("inf:devices:invite", [{ kind: "work", command: "another-user" }]),
-      ).resolves.toMatchObject({
-        kind: "work",
-        command: {
-          for: "another-user",
-          text: expect.stringContaining("'work' 'join' 'infinitary://join?as=work"),
-        },
-      });
+      const invite = await booted.dispatch("inf:devices:invite", [
+        { kind: "work", command: "another-user" },
+      ]);
+      expect(invite).toMatchObject({ kind: "work", command: { for: "another-user" } });
+      if (hostPlatform() === "win32") {
+        // PowerShell passes one argument string, with the checkout path first for a source build.
+        expect(invite.command?.text).toContain("$p = [Diagnostics.Process]::new()");
+        expect(invite.command?.text).toMatch(
+          packaged
+            ? /\$p\.StartInfo\.Arguments = 'work join infinitary:\/\/join\?as=work/
+            : /\$p\.StartInfo\.Arguments = '.+ work join infinitary:\/\/join\?as=work/,
+        );
+      } else {
+        expect(invite.command?.text).toContain("'work' 'join' 'infinitary://join?as=work");
+      }
       // A development copy, outside an app bundle, cannot send itself to
       // another computer; an installed release sends the Firstmate published
       // for that computer's system (docs/devices.md, "Firstmate for another
@@ -595,11 +624,9 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       expect(await booted.dispatch("inf:devices:list", [])).toEqual([
         expect.objectContaining({ id: held.grant.deviceId, heldOnLocalNetwork: true }),
       ]);
-      booted.dispose();
-      core = undefined;
-      await catalogRefreshesSettled();
-    }
-  }, 60_000);
+    },
+    60_000,
+  );
 
   it("an update refusal that may already have changed things says so only to a view that reads it", async () => {
     const booted = await boot(false, false);
@@ -718,9 +745,8 @@ describe("safe mode takes back the panels the captain added", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
@@ -801,9 +827,8 @@ describe("the knowledge browser's reads, gated at the protocol", () => {
   }
 
   afterEach(async () => {
-    core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
@@ -897,9 +922,8 @@ describe("directions saved before heard marks", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
@@ -942,7 +966,8 @@ describe("directions saved before heard marks", () => {
     core = first;
     const asked = asks(first);
     expect(asked).toEqual([{ id: expect.any(Number), directions: ["d:quiet", "d:squash"] }]);
-    await first.dispose();
+    await disposeBoot(first);
+    core = undefined;
     // The captain ticked one on the confirm card; the other stays unmarked,
     // and the next start still asks nothing.
     const answered = new KnowledgeService({ dir, projects });
@@ -975,14 +1000,8 @@ describe("the idle ladder across a restart", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    // Keep userData until the crew, the pool's background reset of the
-    // dropped task's working copy, and its trash deletion have finished:
-    // git still reading a tree this removes logs a late failure.
-    await core?.dispose();
-    await core?.services.workspace.poolSettled();
-    await core?.services.workspace.deletionsSettled();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
@@ -1106,7 +1125,7 @@ describe("the idle ladder across a restart", () => {
     core = await startCore(fakeHost(userDataDir).host);
     const booted = core;
     expect(booted.services.vault.cutOff("acct_claude_home")?.class).toBe("signed_out");
-    await booted.dispose();
+    await disposeBoot(booted);
     core = undefined;
     const after = openDatabase(userDataDir);
     try {
@@ -1128,9 +1147,8 @@ describe("a microphone card an earlier version left", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
   });
 
@@ -1147,7 +1165,8 @@ describe("a microphone card an earlier version left", () => {
     const ids = async (booted: Core) =>
       (await booted.dispatch("inf:cards:list", [])).map((card) => card.id);
     expect(await ids(earlier)).toContain("card-voice-mic-primer");
-    await earlier.dispose();
+    await disposeBoot(earlier);
+    core = undefined;
 
     const next = await startCore(fakeHost(userDataDir).host);
     core = next;
@@ -1166,9 +1185,8 @@ describe("the captain's language choice at boot", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     setCurrentLanguage(SOURCE_LANGUAGE);
     rmSync(userDataDir, { recursive: true, force: true });
   });
@@ -1198,9 +1216,8 @@ describe("a provider key in the environment at first launch", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
@@ -1257,9 +1274,8 @@ describe("a run from source on the person's own data", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
   });
 
@@ -1270,7 +1286,8 @@ describe("a run from source on the person's own data", () => {
     core = await startCore({ ...installed, app: { ...installed.app, version: "0.8.6-alpha.16" } });
     const recorded = core.services.settings.getReleaseTracking();
     expect(recorded.baseline?.version).toBe("0.8.6-alpha.16");
-    await core.dispose();
+    await disposeBoot(core);
+    core = undefined;
 
     const source = fakeHost(userDataDir).host;
     core = await startCore({
@@ -1310,7 +1327,13 @@ describe("a join of the work beside the first mate held part way", () => {
   it("stops before the record opens, keeping the step for the next start", async () => {
     const userData = scratchDir("fm-core-join-held-");
     mkdirSync(join(userData, "work"), { mode: 0o700 });
-    // The copy that step puts back cannot be read, as after a lost permission.
+    // Windows ignores the read bits on the copy. Block its destination there
+    // so the undo fails before boot can open a record with no owner to close it.
+    let destination = join(userData, "kept-file");
+    if (hostPlatform() === "win32") {
+      writeFileSync(destination, "not a directory");
+      destination = join(destination, "child");
+    }
     const copy = join(userData, "moved-away", "joined-1", "kept-copy");
     mkdirSync(join(copy, ".."), { recursive: true });
     writeFileSync(copy, "before\n", { mode: 0o000 });
@@ -1318,7 +1341,7 @@ describe("a join of the work beside the first mate held part way", () => {
       join(userData, JOINING_FILE),
       JSON.stringify({ id: "joined-1", deviceId: "work-device", paused: false }),
     );
-    const steps = `${JSON.stringify({ kind: "kept", path: join(userData, "kept-file"), copy })}\n`;
+    const steps = `${JSON.stringify({ kind: "kept", path: destination, copy })}\n`;
     writeFileSync(join(userData, JOINING_STEPS_FILE), steps);
 
     await expect(
@@ -1342,9 +1365,8 @@ describe("Batched pull requests across the update that starts it off", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     rmSync(userDataDir, { recursive: true, force: true });
   });
 
@@ -1373,7 +1395,8 @@ describe("Batched pull requests across the update that starts it off", () => {
     ).toMatchObject({ delivery: "queue-pr", batchesOffered: true });
     // What an earlier version saved: a batched project and no switch for the runbook.
     earlier.services.settings.setRunbookStates({});
-    await earlier.dispose();
+    await disposeBoot(earlier);
+    core = undefined;
 
     const next = await startCore(fakeHost(userDataDir).host);
     core = next;
