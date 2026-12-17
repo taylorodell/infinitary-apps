@@ -1215,6 +1215,96 @@ describe("approved once-per-project contribution consent", () => {
     expect(tasks.get(snapshot.id)?.delivery?.contribution?.destination).toBe("upstream");
   });
 
+  // An optional lookup must not stop a prepared task from resuming on its saved route.
+  it.each(["base", "request"])(
+    "keeps the upstream remote when the fork %s lookup fails",
+    async (read) => {
+      const world = await fixture();
+      const id = "offline-cutover";
+      const { tasks, service, started } = await preparedUpstreamTask(world, id);
+      await service.choose(world.repo.id, "fork");
+      if (read === "base") {
+        tasks.delivery.recordChangeEvidence(id, { prBase: undefined });
+        world.branchReader.mockRejectedValueOnce(new Error("Default branch unavailable"));
+      } else {
+        world.forkChange.mockRejectedValueOnce(new Error("Request unavailable"));
+      }
+      await expect(service.prepareTask(id, tasks)).resolves.toBeUndefined();
+      expect(tasks.get(id)?.delivery).toMatchObject({
+        prNumber: 1780,
+        publicationOrigin: world.upstream.origin,
+        contribution: { destination: "upstream" },
+      });
+      const remote = await configuredTaskRemote(started.cwd);
+      expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
+        world.upstream.origin,
+      );
+      expect(await git(started.cwd, ["config", "--get", `remote.${remote}.pushurl`])).toBe(
+        world.fork.origin,
+      );
+    },
+  );
+
+  it("keeps a shared head's upstream reading and review historical when another request is read", async () => {
+    const world = await fixture();
+    const id = "same-head-cutover";
+    const { tasks, service, started, forkRequest } = await preparedUpstreamTask(world, id);
+    const headSha = world.upstreamMain;
+    const prior = {
+      id: "prior",
+      kind: "github" as const,
+      host: "github.com",
+      owner: "examples",
+      name: "project",
+      number: 1780,
+      headSha,
+      base: "main",
+      branch: started.branch,
+      method: "squash" as const,
+      title: "Contribute an example",
+      at: 1,
+    };
+    tasks.delivery.recordPermissionRecords(id, { mergeReviews: [prior] });
+    const original = tasks.changeFor(id)?.versions.find((v) => v.head === headSha)?.checks;
+    expect(original).toMatchObject({ state: "green", snapshot: { prNumber: 1780 }, at: 1 });
+    await service.choose(world.repo.id, "fork");
+    world.forkChange.mockResolvedValue({ ...forkRequest, headSha });
+    await service.prepareTask(id, tasks);
+    const other = { ...prior, id: "other", owner: "contributor", branch: "docs", number: 3 };
+    tasks.delivery.recordPermissionRecords(id, {
+      checkTarget: other,
+      mergeReviews: [other, prior],
+    });
+    tasks.delivery.recordChangeEvidence(id, {
+      prNumber: 3,
+      prUrl: "https://github.com/contributor/project/pull/3",
+      headSha,
+    });
+    const checks = () => tasks.changeFor(id)?.versions.find((v) => v.head === headSha)?.checks;
+    expect.soft(checks()).toEqual({ formerRequest: original });
+    expect(tasks.get(id)?.delivery?.mergeReviews).toContainEqual(prior);
+    expect(tasks.changeFor(id)?.handle).toMatchObject({ number: 2, url: forkRequest.url });
+    tasks.delivery.selectOwnChange(id, { ...forkRequest, headSha });
+    tasks.delivery.recordChangeEvidence(id, {
+      headSha,
+      ci: "red",
+      ciAt: 4,
+      checks: {
+        headSha,
+        prNumber: 2,
+        complete: true,
+        absenceDeclared: false,
+        items: [{ name: "fork build", state: "failure" }],
+      },
+    });
+    expect(checks()).toMatchObject({
+      state: "red",
+      snapshot: { prNumber: 2 },
+      at: 4,
+      formerRequest: original,
+    });
+  });
+
   it("cuts one prepared closed upstream contribution over to the fork as one route", async () => {
     const world = await fixture();
     const { tasks, service, started, forkRequest, closed } = await preparedUpstreamTask(
@@ -1260,7 +1350,10 @@ describe("approved once-per-project contribution consent", () => {
       presentations: [other],
     });
     tasks.delivery.recordPermissionRecords(id, {
-      completionOffers: [offer, { ...offer, cardId: "upstream", offerId: "old", shownFor: 1780 }],
+      completionOffers: [
+        offer,
+        { ...offer, cardId: "upstream", offerId: "old", prNumber: 1780, shownFor: 1780 },
+      ],
     });
     const late = deferred<null>();
     const delivery = createChangeDelivery({
@@ -1316,9 +1409,8 @@ describe("approved once-per-project contribution consent", () => {
     const summary = () => taskPullRequestsOf(tasks.changesFor(id), undefined);
     expect(summary()).toEqual([{ number: 2, url: forkRequest.url }]);
     expect(
-      tasks.changeFor(id)?.versions.find((version) => version.checks?.snapshot?.prNumber === 1780)
-        ?.checks,
-    ).toMatchObject({ formerRequestState: "green" });
+      tasks.changeFor(id)?.versions.find((version) => version.head === world.upstreamMain)?.checks,
+    ).toMatchObject({ formerRequest: { state: "green", snapshot: { prNumber: 1780 } } });
     const remote = await configuredTaskRemote(started.cwd);
     expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
       world.fork.origin,

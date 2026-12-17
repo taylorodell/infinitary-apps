@@ -174,15 +174,15 @@ type SlotOverride = ChangeOverride & { prNumber?: number; prUrl?: string };
  * it was written beside, an approval names the review it approved, and an
  * override given for one version names the pull request that version
  * belonged to. A fact that names a referenced pull request is not this
- * change's, whatever the current selection. The task's own number is read
- * from the facts that never follow a selection - its owned reviews and
- * completion offers - because a reading never transfers branch ownership. A
+ * change's, whatever the current selection. A reading never transfers
+ * branch ownership: the saved handle takes precedence over older reviews
+ * and offers, which can outlive a switch to another repository. A
  * reading or a version override saved before its writer stamped it is this
  * change's only in a slot that records no referenced pull request; in one
  * that does, the host cannot tell whose it was, so it is nobody's and the
  * record leaves it out.
  */
-function ownFacts(delivery: TaskDelivery, branch: string): TaskDelivery {
+function ownFacts(delivery: TaskDelivery, branch: string, savedNumber?: number): TaskDelivery {
   const referenced = referencedNumbers(delivery, branch);
   const own: TaskDelivery = { ...delivery };
   const numberReferenced = delivery.prNumber !== undefined && referenced.has(delivery.prNumber);
@@ -198,9 +198,12 @@ function ownFacts(delivery: TaskDelivery, branch: string): TaskDelivery {
     delete own.changeLabel;
     delete own.prBase;
     const number =
+      savedNumber ??
       (delivery.mergeReviews ?? []).find(
         (review) => review.branch === branch && !isForkReview(review),
-      )?.number ?? own.completionOffers?.find((offer) => offer.prNumber !== undefined)?.prNumber;
+      )?.number ??
+      own.completionOffers?.find((offer) => !offer.retired && offer.prNumber !== undefined)
+        ?.prNumber;
     if (number !== undefined) own.prNumber = number;
   }
   if (
@@ -583,8 +586,9 @@ export function projectChange(
   record: TaskRecord,
   repo: ChangeRepo,
   recorded: readonly string[] = [],
+  savedNumber?: number,
 ): ProjectedChange {
-  const delivery = record.delivery ? ownFacts(record.delivery, record.branch) : null;
+  const delivery = record.delivery ? ownFacts(record.delivery, record.branch, savedNumber) : null;
   return projected(record, repo, delivery, record.branch, recorded, {
     own: true,
     current:

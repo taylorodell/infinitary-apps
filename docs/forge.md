@@ -133,9 +133,11 @@ Target writes serialize, and a new task waits for an in-flight target choice bef
 A task with a prepared branch keeps its selected route, publication origin and credential-free preferred push transport on its delivery record.
 When the target changes to My fork within the same repository pair, a prepared task can follow it after its upstream request closes without merging.
 Preparation verifies the returned fork request's repository, branch and saved base (or the fork's default branch if none was saved), then confirms closure by reading the numbered upstream request again.
+An unavailable fork base or request lookup lets preparation continue on the saved route without switching.
 An inconclusive or mismatched read leaves the route unchanged, as does an open, merged, approved or explicitly selected upstream request.
 The task replaces the route and managed request together, retires the original request's offers and clears its current checks without losing the historical readings or other changes' stories.
-When a change's request link changes identity, the change store keeps the previous request's check state as `formerRequestState` on its version, not as a reading of the new request.
+When a change's request link changes identity, the change store keeps the previous request's full check reading under `formerRequest`, separate from current checks even at the same commit.
+Reading another request preserves the saved fork number rather than inferring it from a superseded review or offer.
 The fork stays unread even while another request is selected, until its own checks arrive; checks started on the former route cannot replace them.
 A project's route first read after its tasks already hold working copies, such as when the read at add failed, is recorded on those tasks as the route itself: the contribution and the fork's push address, never the original's alone.
 A task saved earlier with the original's address and no contribution takes the project's saved upstream route when it next prepares, unless it already opened its pull request.

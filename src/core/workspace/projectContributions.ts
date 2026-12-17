@@ -438,9 +438,11 @@ export class ProjectContributions {
       contribution: projectRoute,
     };
     const fork = this.options.forgeFor(forkRepo);
-    const base = record.delivery?.prBase ?? (await fork.defaultBranch());
+    // This lookup is optional: a prepared task can resume on its existing route offline.
+    const base = record.delivery?.prBase ?? (await fork.defaultBranch().catch(() => undefined));
+    if (!base) return false;
     // A branch lookup alone can return a request targeting a different base.
-    const requestOnFork = await fork.changeFor(record.branch);
+    const requestOnFork = await fork.changeFor(record.branch).catch(() => undefined);
     if (
       requestOnFork?.number === undefined ||
       requestOnFork.branch !== record.branch ||

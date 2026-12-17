@@ -146,13 +146,26 @@ function keptReceipt(
  * the base are read apart from it and kept until read again; a head the
  * slot no longer reads keeps its last reading.
  */
-function keptChecks(stored: ChangeChecks | null, fresh: ChangeChecks | null): ChangeChecks | null {
-  if (stored === null || fresh === null) return fresh ?? stored;
-  const { lines: storedLines, ...storedReading } = stored;
-  const { lines: freshLines, ...freshReading } = fresh;
-  const reading = Object.keys(freshReading).length > 0 ? freshReading : storedReading;
+function keptChecks(
+  stored: ChangeChecks | null,
+  fresh: ChangeChecks | null,
+  requestReplaced: boolean,
+): ChangeChecks | null {
+  if (!stored) return fresh;
+  const { lines: storedLines, formerRequest, ...storedReading } = stored;
+  const { lines: freshLines, ...freshReading } = fresh ?? {};
+  // A snapshot alone can show a passing check. Retire it with its state and times,
+  // even when the new request points at exactly the same commit.
+  const historical =
+    requestReplaced && Object.keys(storedReading).length ? storedReading : formerRequest;
+  const reading =
+    requestReplaced || Object.keys(freshReading).length ? freshReading : storedReading;
   const lines = freshLines ?? storedLines;
-  return { ...reading, ...(lines ? { lines } : {}) };
+  return {
+    ...reading,
+    ...(historical ? { formerRequest: historical } : {}),
+    ...(lines ? { lines } : {}),
+  };
 }
 
 /** The story's revisions accumulate, because the slot keeps only the newest, the published one and the clicked card's. */
@@ -277,7 +290,13 @@ export class ChangeStore {
     const existing = this.rowForTask(task.id);
     const repo = this.repo(task.repoId);
     if (!repo || (!existing && !carriesChange(task, repo))) return;
-    this.write(existing, task.updatedAt, (recorded) => projectChange(task, repo, recorded));
+    const ownNumber =
+      existing && existing.repo_id === task.repoId
+        ? (existing.handle_number ?? undefined)
+        : undefined;
+    this.write(existing, task.updatedAt, (recorded) =>
+      projectChange(task, repo, recorded, ownNumber),
+    );
     for (const number of otherChangeNumbers(task)) {
       // A request number is assigned by its forge repository, not by the managed project.
       const elsewhere = otherChangeRepoId(task, number);
@@ -401,11 +420,6 @@ export class ChangeStore {
       } else {
         const consent = parsed<ChangeConsent>(stored.consent_json);
         if (requestReplaced && consent) delete consent.override;
-        const checks = parsed<ChangeChecks>(stored.checks_json);
-        if (requestReplaced && checks?.state) {
-          checks.formerRequestState = checks.state;
-          delete checks.state;
-        }
         prepared(
           this.db,
           `UPDATE change_versions SET at = ?, checks_json = ?, review_json = ?, story_json = ?,
@@ -413,7 +427,7 @@ export class ChangeStore {
            WHERE change_id = ? AND seq = ?`,
         ).run(
           earliest(stored.at, entry.at),
-          json(keptChecks(checks, entry.checks)),
+          json(keptChecks(parsed(stored.checks_json), entry.checks, requestReplaced)),
           json(entry.review ?? parsed(stored.review_json)),
           json(keptStory(parsed(stored.story_json), entry.story)),
           json(kept(consent, entry.consent)),
