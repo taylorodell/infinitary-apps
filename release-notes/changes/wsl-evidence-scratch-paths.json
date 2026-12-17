@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "wsl-evidence-scratch-paths",
+      "reason": "Only the WSL test scripts change how they read a temporary file under Git Bash. The app and the evidence format are unchanged."
+    }
+  ]
+}

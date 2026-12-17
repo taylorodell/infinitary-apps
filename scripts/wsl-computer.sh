@@ -351,8 +351,9 @@ case "$PHASE" in
     mkdir -p "$sealed"
     openssl pkeyutl -encrypt -pubin -inkey "$work/key.pem" -pkeyopt rsa_padding_mode:oaep \
       -in "$work/secret" -out "$sealed/evidence.key"
+    # Git Bash does not translate a /tmp path inside OpenSSL's file: argument.
     openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt \
-      -in "$work/evidence.tar.gz" -out "$sealed/evidence.tar.gz.enc" -pass "file:$work/secret"
+      -in "$work/evidence.tar.gz" -out "$sealed/evidence.tar.gz.enc" -pass stdin < "$work/secret"
     say "sealed: $(wc -c < "$sealed/evidence.tar.gz.enc" | tr -d ' ') bytes"
     ;;
 

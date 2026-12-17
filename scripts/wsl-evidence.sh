@@ -35,8 +35,9 @@ case "${1:-}" in
     trap 'rm -rf "$work"' EXIT
     openssl pkeyutl -decrypt -inkey "$private" -pkeyopt rsa_padding_mode:oaep \
       -in "$sealed/evidence.key" -out "$work/secret"
+    # Git Bash does not translate a /tmp path inside OpenSSL's file: argument.
     openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 \
-      -in "$sealed/evidence.tar.gz.enc" -out "$work/evidence.tar.gz" -pass "file:$work/secret"
+      -in "$sealed/evidence.tar.gz.enc" -out "$work/evidence.tar.gz" -pass stdin < "$work/secret"
     mkdir -p "$out"
     tar -xzf "$work/evidence.tar.gz" -C "$out"
     echo "$out"
