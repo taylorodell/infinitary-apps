@@ -1087,12 +1087,21 @@ describe("a Google sign-in asked from another computer", () => {
   };
 
   it("names the computer to update before any page opens, then finishes from the computer the person is at", async () => {
-    // Major 16 folded `sign-in-return` in and kept views: a view on major 15 has it only by its name.
+    // A view across the major-17 boundary only reads, even if it lists an older optional change.
     const older = await join("MacBook Air", { protocolVersion: "15.0.0", viewFloor: 15 });
     await expect(
       older.invoke("inf:integrations:sign-in", ["google", NOTICE_ACCEPTED]),
-    ).rejects.toThrow(SIGN_IN_RETURN_WORDS.updateHere);
+    ).rejects.toThrow(`only reads from a home on ${PROTOCOL_VERSION} until it is updated`);
     expect(older.pushes.some((push) => push.channel === "inf:app:sign-in-page")).toBe(false);
+
+    const namedOlder = await join("Mac mini", {
+      protocolVersion: "15.0.0",
+      viewFloor: 15,
+      changes: ["sign-in-return"],
+    });
+    await expect(
+      namedOlder.invoke("inf:integrations:sign-in", ["google", NOTICE_ACCEPTED]),
+    ).rejects.toThrow(`only reads from a home on ${PROTOCOL_VERSION} until it is updated`);
 
     // A view on this major has it by its version: its page opens with no name listed, and it cancels from there.
     const current = await join("Mac Studio");
@@ -1102,11 +1111,7 @@ describe("a Google sign-in asked from another computer", () => {
     await current.invoke("inf:integrations:sign-in-cancel", []);
     await expect(started).rejects.toThrow();
 
-    const newer = await join("MacBook Pro", {
-      protocolVersion: "15.0.0",
-      viewFloor: 15,
-      changes: ["sign-in-return"],
-    });
+    const newer = await join("MacBook Pro");
     const signedIn = newer.invoke("inf:integrations:sign-in", ["google", NOTICE_ACCEPTED]);
     signedIn.catch(() => {});
     const page = signInPageSchema.parse(
