@@ -150,6 +150,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `tests/frame-lib.test.ts` | a Vite build of the frame realm's library under `NODE_ENV=development`, as `pnpm dev` starts it | 10 s (Mac fastest 2.0 s) |
 | `tests/dev-starter.test.ts` | real git in a throwaway copy that `pnpm dev`'s starter moves forward and back | 5 s default (Mac slowest case 0.15 s) |
 | `tests/antigravity-crew-eval.test.ts` | the Antigravity crewmate evaluation's sheet, hosts and scorer: real git in throwaway task projects, and a stand-in for the Antigravity program run as a real child process through the evaluation's pass-through tap; no model | 15 s (Mac whole file 1.9 s) |
+| `src/core/update/homebrewFollow.test.ts` | command, restart and version decisions on every host; outside Windows, a real `/bin/sh` runs a stand-in brew and a detached upgrade finishes after the Node app exits on `SIGTERM` | 10 s |
 | `src/core/update/sourceUpdates.test.ts` | real git: a throwaway project where it lives and a clone of it, at the run's own priority | 5 s default (Mac slowest case 0.32 s) |
 | `src/core/tasks/firstTag.integration.test.ts` | real git: throwaway projects with tags, some with a local origin, at the run's own priority | 5 s default (Mac slowest case 0.66 s) |
 | `src/core/workspace/projectTags.integration.test.ts` | real git: throwaway folders, a clone and a shallow clone, whose ancestry answers a tag look keeps, at the run's own priority | 5 s default (Mac slowest case 0.19 s) |
