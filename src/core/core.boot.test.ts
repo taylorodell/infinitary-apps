@@ -2,6 +2,7 @@ import { X509Certificate } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { CONNECTION_PORT } from "@shared/connection";
 import { parsePairingLink } from "@shared/devices";
 import { currentLanguage, setCurrentLanguage } from "@shared/i18n/current";
@@ -12,35 +13,49 @@ import { remoteLoginRefusedAnswerSchema, remoteLoginWords } from "@shared/remote
 import { BATCHES_OFF_REFUSAL } from "@shared/repos";
 import { BATCHED_PULL_REQUESTS_OFFER } from "@shared/runbooks";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "../../tests/e2e/mockModels";
 import { fakeHost, listening, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
 import { recordNewerMigration } from "../../tests/helpers/database";
+import { deferred } from "../../tests/helpers/deferred";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { PrivateSites } from "./browser/privateSites";
 import { WebSignIns } from "./browser/webSignIns";
 import { createKeyIdentity } from "./devices/identity";
+import { DevicePairing } from "./devices/pairing";
 import { RemoteLoginRefusedError } from "./devices/remoteLogin";
 import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
+import { configureGitSignIn } from "./hostEnv";
 import { type Core, startCore } from "./index";
 import { KnowledgeService } from "./knowledge/knowledgeService";
+import { ServedModels } from "./models/servedModels";
+import { CrewWatch } from "./orchestrator/crewWatch";
+import { InPlaceWork } from "./orchestrator/inPlaceWork";
 import { cutOffOnce } from "./orchestrator/outageWakes";
 import { appPathsFor, PERSONAL_WORKSPACE_NAME } from "./paths";
+import { PersonalExtensions } from "./personal/personalExtensions";
+import { AccountVault } from "./pi/accountVault";
 import { createAppTools } from "./pi/appTools";
 import { EMIT_CARD_TOOL } from "./pi/cardTool";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import type { PlacedSessions } from "./placed/placedSessions";
+import { hostPlatform } from "./platform";
 import { PluginRecords } from "./plugins/pluginRecords";
+import { QuotaService } from "./quota/quotaService";
 import { PlacedWorkScores } from "./routing/placedWork";
 import { offerInUse } from "./runbooks/runbooks";
 import { bindTool } from "./session/tools";
 import { openDatabase } from "./storage/db";
 import { InboxStore } from "./storage/inboxStore";
 import { SettingsStore } from "./storage/settingsStore";
+import { ClosedTaskFiles } from "./tasks/closedTaskFiles";
+import { KeptFilesElsewhere } from "./tasks/keptFilesElsewhere";
+import { KeptWorkingFiles } from "./tasks/keptWorkingFiles";
 import { seedTask } from "./tasks/seedTask";
 import { queryTasksAsync } from "./tasks/taskQuery";
 import { TaskService } from "./tasks/taskService";
+import { TaskTempFiles } from "./tasks/taskTemp";
 import { git } from "./workspace/git";
 import { WorkspaceService } from "./workspace/workspaceService";
 
@@ -49,6 +64,79 @@ import { WorkspaceService } from "./workspace/workspaceService";
 vi.mock("./utilityQos", async (importOriginal) =>
   (await import("../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// Boot and invitations start these reads without awaiting them. Observe the
+// real calls so their listeners finish against the record that started them.
+let drainReads: () => Promise<void>;
+beforeEach(() => {
+  const reads = [
+    vi.spyOn(CrewWatch.prototype, "reconcileFleetHygiene"),
+    vi.spyOn(InPlaceWork.prototype, "checkFoldersAtStart"),
+    vi.spyOn(AccountVault.prototype, "sweepLiveness"),
+    vi.spyOn(ServedModels.prototype, "refreshAll"),
+    vi.spyOn(QuotaService.prototype, "refresh"),
+    vi.spyOn(DevicePairing.prototype, "checkFirewall"),
+    vi.spyOn(PersonalExtensions.prototype, "setEnabled"),
+    // File sweeps can write a task note after asynchronous removal or handoff.
+    vi.spyOn(TaskTempFiles.prototype, "sweep"),
+    vi.spyOn(ClosedTaskFiles.prototype, "sweep"),
+    vi.spyOn(KeptWorkingFiles.prototype, "sweep"),
+    vi.spyOn(KeptFilesElsewhere.prototype, "sweep"),
+  ];
+  drainReads = async () => {
+    const failures: unknown[] = [];
+    do {
+      const pending = reads.flatMap((read) => read.mock.results.map((result) => result.value));
+      for (const read of reads) read.mockClear();
+      for (const result of await Promise.allSettled(pending)) {
+        if (result.status === "rejected") failures.push(result.reason);
+      }
+      // The account sweep's catch, await and then can start a catalog read
+      // after this batch settles. Let the microtask queue drain before checking.
+      await setImmediate();
+    } while (reads.some((read) => read.mock.results.length > 0));
+    if (failures.length) throw new AggregateError(failures, "Background boot reads failed");
+  };
+  return () => {
+    for (const read of reads) read.mockRestore();
+  };
+});
+
+function removeHome(dir: string): void {
+  // Windows can briefly hold files after shutdown. Use the scratch registry's
+  // removal policy, but surface any persistent lock in the test that owns it.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+}
+
+async function disposeBoot(core: Core | undefined): Promise<void> {
+  // A failed shutdown step must not leave other readers running or skip a
+  // writer's close. Windows cannot unlink either database while it is open.
+  const failures: unknown[] = [];
+  for (const step of [
+    () => core?.dispose(),
+    // A dropped task can still be resetting its working copy or removing its trash.
+    () => core?.services.workspace.poolSettled(),
+    drainReads,
+    // File sweeps can enqueue a trash deletion as they finish.
+    () => core?.services.workspace.deletionsSettled(),
+    catalogRefreshesSettled,
+    // A final quota reading can queue another card broadcast after the
+    // supervisor stops. Cancel its snapshot before closing the record.
+    () => core?.services.supervisor.cards.dispose(),
+    // The next boot builds child environments before it installs its own Git
+    // host lookup. Detach this one before closing the record it reads.
+    () => configureGitSignIn(undefined),
+    () => core?.services.knowledge?.close(),
+    () => core?.services.recordDatabase.close(),
+  ]) {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length) throw new AggregateError(failures, "Boot cleanup failed");
+}
 
 /**
  * What the whole core does at boot, by build and by what an earlier run
@@ -81,15 +169,74 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
   }
 
   afterEach(async () => {
-    await core?.dispose();
-    core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
-    rmSync(quotaDir, { recursive: true, force: true });
-    delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
-    delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_URL;
-    delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_MODEL;
+    try {
+      await disposeBoot(core);
+    } finally {
+      core = undefined;
+      delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
+      delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_URL;
+      delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_MODEL;
+      try {
+        removeHome(userDataDir);
+      } finally {
+        rmSync(quotaDir, { recursive: true, force: true });
+      }
+    }
   });
+
+  it("waits for the catalog started by the last account sweep", async () => {
+    const { vault, servedModels } = (await boot(false, false)).services;
+    await drainReads();
+    // Isolate the continuation chain in homeAccountUpkeep: a slower folder
+    // check in the same batch would otherwise mask a premature drain.
+    const sweep = deferred<never[]>();
+    const order: string[] = [];
+    vi.mocked(vault.sweepLiveness).mockReturnValueOnce(sweep.promise);
+    vi.mocked(servedModels.refreshAll).mockImplementationOnce(async () => {
+      await setImmediate();
+      order.push("catalog");
+    });
+    const checkAccounts = async () => {
+      await vault.sweepLiveness().catch(() => []);
+    };
+    const followUp = checkAccounts().then(() => servedModels.refreshAll());
+    const drained = drainReads().then(() => order.push("drained"));
+    sweep.resolve([]);
+    await Promise.all([drained, followUp]);
+    expect(order).toEqual(["catalog", "drained"]);
+  }, 60_000);
+
+  it("finishes sibling reads and closes the record before reporting shutdown and read failures", async () => {
+    const booted = await boot(false, false);
+    const { devices, recordDatabase, supervisor } = booted.services;
+    const shutdown = new Error("shutdown failed");
+    const read = new Error("read failed");
+    const order: string[] = [];
+    const dispose = booted.dispose;
+    booted.dispose = async () => {
+      await dispose();
+      vi.mocked(devices.checkFirewall)
+        .mockRejectedValueOnce(read)
+        .mockImplementationOnce(async () => {
+          await setImmediate();
+          order.push(recordDatabase.open ? "read" : "closed too soon");
+          supervisor.cards.scheduleBroadcast();
+        });
+      void devices.checkFirewall().catch(() => undefined);
+      void devices.checkFirewall();
+      throw shutdown;
+    };
+    core = undefined;
+    await expect(disposeBoot(booted)).rejects.toMatchObject({
+      errors: [shutdown, { errors: [read] }],
+    });
+    expect(order).toEqual(["read"]);
+    expect(recordDatabase.open).toBe(false);
+    // Force any broadcast queued by the last read without waiting on a timer.
+    const stack = vi.spyOn(supervisor.cards.ended, "stack");
+    supervisor.cards.flushBroadcast();
+    expect(stack).not.toHaveBeenCalled();
+  }, 60_000);
 
   // Regression: service composition must honor the host's optional reader capability.
   it.each(["absent", "available", "failed"] as const)(
@@ -315,30 +462,35 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       expect(Object.hasOwn(emitCard.parameters.properties, "browser_button")).toBe(hasBrowser);
       // So does its request that the captain take the browser over.
       expect(Object.hasOwn(emitCard.parameters.properties, "browser_handoff")).toBe(hasBrowser);
-      booted.dispose();
+      await disposeBoot(booted);
       core = undefined;
-      await catalogRefreshesSettled();
     }
-  });
+  }, 60_000);
 
-  it("every build offers every device channel and card, packaged or not", async () => {
-    for (const packaged of [true, false]) {
+  it.each([true, false])(
+    "every build offers every device channel and card (packaged: %s)",
+    async (packaged) => {
       const booted = await boot(packaged, false);
       // + A phone too, now the phone app is on TestFlight (the captain's
       // "Show it now, as you chose for TestFlight", INF-279).
       expect(await booted.dispatch("inf:devices:shown", [])).toEqual({
         shown: true,
       });
-      // Joining by a command: another user on this Mac runs this one.
-      await expect(
-        booted.dispatch("inf:devices:invite", [{ kind: "work", command: "another-user" }]),
-      ).resolves.toMatchObject({
-        kind: "work",
-        command: {
-          for: "another-user",
-          text: expect.stringContaining("'work' 'join' 'infinitary://join?as=work"),
-        },
-      });
+      const invite = await booted.dispatch("inf:devices:invite", [
+        { kind: "work", command: "another-user" },
+      ]);
+      expect(invite).toMatchObject({ kind: "work", command: { for: "another-user" } });
+      if (hostPlatform() === "win32") {
+        // PowerShell passes one argument string, with the checkout path first for a source build.
+        expect(invite.command?.text).toContain("$p = [Diagnostics.Process]::new()");
+        expect(invite.command?.text).toMatch(
+          packaged
+            ? /\$p\.StartInfo\.Arguments = 'work join infinitary:\/\/join\?as=work/
+            : /\$p\.StartInfo\.Arguments = '.+ work join infinitary:\/\/join\?as=work/,
+        );
+      } else {
+        expect(invite.command?.text).toContain("'work' 'join' 'infinitary://join?as=work");
+      }
       // A development copy, outside an app bundle, cannot send itself to
       // another computer; an installed release sends the Firstmate published
       // for that computer's system (docs/devices.md, "Firstmate for another
@@ -595,11 +747,9 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       expect(await booted.dispatch("inf:devices:list", [])).toEqual([
         expect.objectContaining({ id: held.grant.deviceId, heldOnLocalNetwork: true }),
       ]);
-      booted.dispose();
-      core = undefined;
-      await catalogRefreshesSettled();
-    }
-  }, 60_000);
+    },
+    60_000,
+  );
 
   it("an update refusal that may already have changed things says so only to a view that reads it", async () => {
     const booted = await boot(false, false);
@@ -618,7 +768,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
         lines: [...said],
         uncertain: true,
       });
-  });
+  }, 60_000);
 
   // The review of INF-4930: a home that adds this computer takes it over in place only while
   // nothing was saved here, so a paired device counts as a model account does, read with no secret.
@@ -718,10 +868,9 @@ describe("safe mode takes back the panels the captain added", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -775,9 +924,11 @@ describe("safe mode takes back the panels the captain added", () => {
     expect(await listed()).toEqual([]);
 
     await core.dispatch("inf:settings:panels:set", [true]);
+    // The settings reply confirms the preference, not the panel scan it started.
+    await drainReads();
     await waitFor(() => core?.services.personal.snapshot().extensions.length === 2, 10_000);
     expect(await listed()).toEqual(["yours:clock", "installed:meter"]);
-  });
+  }, 60_000);
 });
 
 /**
@@ -801,10 +952,9 @@ describe("the knowledge browser's reads, gated at the protocol", () => {
   }
 
   afterEach(async () => {
-    core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -897,10 +1047,9 @@ describe("directions saved before heard marks", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -942,7 +1091,8 @@ describe("directions saved before heard marks", () => {
     core = first;
     const asked = asks(first);
     expect(asked).toEqual([{ id: expect.any(Number), directions: ["d:quiet", "d:squash"] }]);
-    await first.dispose();
+    await disposeBoot(first);
+    core = undefined;
     // The captain ticked one on the confirm card; the other stays unmarked,
     // and the next start still asks nothing.
     const answered = new KnowledgeService({ dir, projects });
@@ -975,15 +1125,9 @@ describe("the idle ladder across a restart", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    // Keep userData until the crew, the pool's background reset of the
-    // dropped task's working copy, and its trash deletion have finished:
-    // git still reading a tree this removes logs a late failure.
-    await core?.dispose();
-    await core?.services.workspace.poolSettled();
-    await core?.services.workspace.deletionsSettled();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -1106,7 +1250,7 @@ describe("the idle ladder across a restart", () => {
     core = await startCore(fakeHost(userDataDir).host);
     const booted = core;
     expect(booted.services.vault.cutOff("acct_claude_home")?.class).toBe("signed_out");
-    await booted.dispose();
+    await disposeBoot(booted);
     core = undefined;
     const after = openDatabase(userDataDir);
     try {
@@ -1128,10 +1272,9 @@ describe("a microphone card an earlier version left", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("comes down at the next launch", async () => {
@@ -1147,7 +1290,8 @@ describe("a microphone card an earlier version left", () => {
     const ids = async (booted: Core) =>
       (await booted.dispatch("inf:cards:list", [])).map((card) => card.id);
     expect(await ids(earlier)).toContain("card-voice-mic-primer");
-    await earlier.dispose();
+    await disposeBoot(earlier);
+    core = undefined;
 
     const next = await startCore(fakeHost(userDataDir).host);
     core = next;
@@ -1166,11 +1310,10 @@ describe("the captain's language choice at boot", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
     setCurrentLanguage(SOURCE_LANGUAGE);
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("speaks the saved choice over the computer's language before the core is handed back", async () => {
@@ -1198,10 +1341,9 @@ describe("a provider key in the environment at first launch", () => {
   let quotaDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
     delete process.env.OPENAI_API_KEY;
@@ -1257,10 +1399,9 @@ describe("a run from source on the person's own data", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("leaves the version the installed app recorded as the record's last", async () => {
@@ -1270,7 +1411,8 @@ describe("a run from source on the person's own data", () => {
     core = await startCore({ ...installed, app: { ...installed.app, version: "0.8.6-alpha.16" } });
     const recorded = core.services.settings.getReleaseTracking();
     expect(recorded.baseline?.version).toBe("0.8.6-alpha.16");
-    await core.dispose();
+    await disposeBoot(core);
+    core = undefined;
 
     const source = fakeHost(userDataDir).host;
     core = await startCore({
@@ -1310,7 +1452,13 @@ describe("a join of the work beside the first mate held part way", () => {
   it("stops before the record opens, keeping the step for the next start", async () => {
     const userData = scratchDir("fm-core-join-held-");
     mkdirSync(join(userData, "work"), { mode: 0o700 });
-    // The copy that step puts back cannot be read, as after a lost permission.
+    // Windows ignores the read bits on the copy. Block its destination there
+    // so the undo fails before boot can open a record with no owner to close it.
+    let destination = join(userData, "kept-file");
+    if (hostPlatform() === "win32") {
+      writeFileSync(destination, "not a directory");
+      destination = join(destination, "child");
+    }
     const copy = join(userData, "moved-away", "joined-1", "kept-copy");
     mkdirSync(join(copy, ".."), { recursive: true });
     writeFileSync(copy, "before\n", { mode: 0o000 });
@@ -1318,7 +1466,7 @@ describe("a join of the work beside the first mate held part way", () => {
       join(userData, JOINING_FILE),
       JSON.stringify({ id: "joined-1", deviceId: "work-device", paused: false }),
     );
-    const steps = `${JSON.stringify({ kind: "kept", path: join(userData, "kept-file"), copy })}\n`;
+    const steps = `${JSON.stringify({ kind: "kept", path: destination, copy })}\n`;
     writeFileSync(join(userData, JOINING_STEPS_FILE), steps);
 
     await expect(
@@ -1342,10 +1490,9 @@ describe("Batched pull requests across the update that starts it off", () => {
   let userDataDir: string;
 
   afterEach(async () => {
-    await core?.dispose();
+    await disposeBoot(core);
     core = undefined;
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("refuses the choice while off and keeps the runbook on for a project already batching", async () => {
@@ -1373,7 +1520,8 @@ describe("Batched pull requests across the update that starts it off", () => {
     ).toMatchObject({ delivery: "queue-pr", batchesOffered: true });
     // What an earlier version saved: a batched project and no switch for the runbook.
     earlier.services.settings.setRunbookStates({});
-    await earlier.dispose();
+    await disposeBoot(earlier);
+    core = undefined;
 
     const next = await startCore(fakeHost(userDataDir).host);
     core = next;

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "boot-device-commands",
+      "reason": "Only the core boot tests change. They check the device command for each platform and close temporary databases before removing test homes."
+    }
+  ]
+}
