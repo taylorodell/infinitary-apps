@@ -110,6 +110,9 @@ async function disposeBoot(core: Core | undefined): Promise<void> {
     () => core?.services.workspace.deletionsSettled(),
     drainReads,
     catalogRefreshesSettled,
+    // A final quota reading can queue another card broadcast after the
+    // supervisor stops. Cancel its snapshot before closing the record.
+    () => core?.services.supervisor.cards.dispose(),
     // The next boot builds child environments before it installs its own Git
     // host lookup. Detach this one before closing the record it reads.
     () => configureGitSignIn(undefined),
@@ -195,7 +198,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
 
   it("finishes sibling reads and closes the record before reporting shutdown and read failures", async () => {
     const booted = await boot(false, false);
-    const { devices, recordDatabase } = booted.services;
+    const { devices, recordDatabase, supervisor } = booted.services;
     const shutdown = new Error("shutdown failed");
     const read = new Error("read failed");
     const order: string[] = [];
@@ -207,6 +210,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
         .mockImplementationOnce(async () => {
           await setImmediate();
           order.push(recordDatabase.open ? "read" : "closed too soon");
+          supervisor.cards.scheduleBroadcast();
         });
       void devices.checkFirewall().catch(() => undefined);
       void devices.checkFirewall();
@@ -218,6 +222,10 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
     });
     expect(order).toEqual(["read"]);
     expect(recordDatabase.open).toBe(false);
+    // Force any broadcast queued by the last read without waiting on a timer.
+    const stack = vi.spyOn(supervisor.cards.ended, "stack");
+    supervisor.cards.flushBroadcast();
+    expect(stack).not.toHaveBeenCalled();
   }, 60_000);
 
   // Regression: service composition must honor the host's optional reader capability.
