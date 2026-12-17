@@ -1591,6 +1591,10 @@ A whole selection is the swept batch's and main's, never pruned by hand (INF-239
 Neither is a task branch's duty, and no listed-versus-run record is kept for one.
 INF-2539 removed the pull request selection from `journeys.yml`, its Linux starter job included; a request names its journeys ("Journeys on request").
 A request runs `journeys.yml`'s Linux `choose-journeys` job, which installs the locked tools, selects the journey files and writes the reasons and placement in its summary.
+The chooser reads the repository's complete Actions workflow inventory once before asking for optional `verify.yml`, `journeys.yml` or `batch-pull-request.yml` timing history.
+If a workflow is not registered, as can happen on a fork, the chooser names it in the summary and uses the existing conservative placement where its timings are missing.
+An incomplete inventory, access error or unexplained 404 from a registered workflow is an error, not evidence that history is absent.
+Neither the inventory nor optional timing history can satisfy a journey hold or replace required proof.
 The chooser downloads the journey results from the newest successful `verify.yml` run that kept every one of them unexpired, and sums each journey file's measured Mac durations.
 Since the desktop journeys run in two groups (INF-6249), those are `e2e-results-parallel`, `e2e-results-desktop-1`, `e2e-results-desktop-2` and `e2e-results-mac`, and a run needs all four; a run from before kept `e2e-results-desktop` in place of the two groups, and one from before that (INF-2987) the first two (INF-2779), and an older one a single `e2e-results`.
 Each lands in a folder of its own, except that a run's lone `e2e-results` lands straight in the folder, as `actions/download-artifact` puts any download of one artifact, and `scripts/journey-budget.ts` reads every `e2e-results.json` under the folder it is given.
@@ -1614,7 +1618,8 @@ When a chosen journey runs longer than six minutes, its time is the limit instea
 A request starts at most `HOSTED_PARTS`, 20 parts, so three wide requests run at once within the Team plan's 60 hosted Linux jobs; past it each lane takes parts by its share of the measured time.
 The summary names the batch run, and the placement's timing source reads `hosted`.
 With no such batch, a lost archive or no reading in a selected lane, the request keeps the PC's placement below, never losing a journey it named.
-So does a batch whose job list GitHub cannot serve past the retries, such as a server error at every read: the step leaves a warning naming the run and goes on, while an unreadable run or artifact list still fails it.
+So does a batch whose optional job list still returns a server error after the retries: the step leaves a warning naming the run and goes on.
+A permission error or unexplained 404 in the job list still fails it, as does an unreadable run or artifact list.
 On the PC's places it is at most five jobs, one per Linux place (`LINUX_PLACES`, INF-1720's plan).
 For modest selections the existing grouping and job count stay unchanged.
 For five-job candidate estimates, the chooser additionally reads compact observations from the newest successful default-branch run of each of `journeys.yml` and `verify.yml`.

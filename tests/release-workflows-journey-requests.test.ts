@@ -529,12 +529,13 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       step.uses?.startsWith("actions/github-script@"),
     );
     expect(steps.map((step) => step.id)).toEqual([
+      "timing-inventory",
       "timing-run",
       "hosted-timing-run",
       "linux-timing-runs",
     ]);
     for (const step of steps) {
-      expect(Number(step.with?.retries), step.id).toBeGreaterThan(0);
+      expect(Number(step.with?.retries), step.id).toBe(3);
       const exempt = String(step.with?.["retry-exempt-status-codes"] ?? "")
         .split(",")
         .map(Number);
@@ -643,7 +644,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
             { setOutput: (name: string, value: unknown) => (outputs[name] = String(value)) },
             github,
             context,
-            { env: { RUNNER_TEMP: temp } },
+            { env: { RUNNER_TEMP: temp, VERIFY_REGISTERED: "true", JOURNEYS_REGISTERED: "true" } },
             createRequire(import.meta.url),
           );
         } else if (step.uses?.startsWith("actions/download-artifact@")) {
@@ -733,9 +734,24 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
   const hostedRequest = () =>
     (JSON.parse(read("tests/fixtures/journey-timing/hosted-request.json")) as { files: string[] })
       .files;
+  const forkInventory = () =>
+    JSON.parse(read("tests/fixtures/journey-timing/fork-workflow-inventory.json")) as {
+      total_count: number;
+      workflows: { path: string }[];
+    };
+  const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status });
   const chooseHosted = async (
     vars: Record<string, string>,
     jobLists?: Record<number, unknown[] | Error>,
+    history:
+      | "populated"
+      | "absent"
+      | "empty"
+      | "incomplete"
+      | "forbidden"
+      | "unavailable"
+      | "run-list unavailable"
+      | "unknown" = "populated",
   ) => {
     const journeys = loadYamlFile(".github/workflows/journeys.yml") as {
       jobs: Record<string, { steps: Step[] }>;
@@ -746,6 +762,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       files: hostedRequest().join(" "),
       platforms: "linux",
       mac_all: false,
+      mac_once: true,
       hosted: false,
     };
     const passingId = 47123185073;
@@ -753,13 +770,41 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const runs = recorded.runs.map((run) =>
       run.id === passingId ? { ...run, run_attempt: Object.keys(attempts).length } : run,
     );
+    const reads: unknown[] = [];
+    const notices: string[] = [];
+    const listWorkflowRuns = async ({ workflow_id }: Record<string, unknown>) => {
+      reads.push(workflow_id);
+      if (history === "unknown") throw httpError(404);
+      if (history === "run-list unavailable") throw httpError(502);
+      const workflow_runs =
+        history === "populated" && workflow_id === "batch-pull-request.yml" ? runs : [];
+      return { data: { total_count: workflow_runs.length, workflow_runs } };
+    };
     const github = {
       rest: {
         actions: {
-          listWorkflowRuns: async (parameters: Record<string, unknown>) => {
-            expect(parameters).toMatchObject({ workflow_id: "batch-pull-request.yml" });
-            return { data: { total_count: runs.length, workflow_runs: runs } };
+          listRepoWorkflows: async () => {
+            if (history === "forbidden") throw httpError(403);
+            if (history === "unavailable") throw httpError(502);
+            const { workflows, total_count } = forkInventory();
+            if (history === "incomplete")
+              return { data: { workflows: workflows.slice(1), total_count } };
+            const paths =
+              history === "absent"
+                ? workflows.filter(
+                    ({ path }) => path !== ".github/workflows/batch-pull-request.yml",
+                  )
+                : history === "empty"
+                  ? [
+                      ...workflows,
+                      ...["verify.yml", "journeys.yml"].map((file) => ({
+                        path: `.github/workflows/${file}`,
+                      })),
+                    ]
+                  : workflows;
+            return { data: { workflows: paths, total_count: paths.length } };
           },
+          listWorkflowRuns,
           listWorkflowRunArtifacts: async ({ run_id }: Record<string, unknown>) => {
             expect(run_id).toBe(passingId);
             return recorded.artifacts;
@@ -772,31 +817,38 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
           },
         },
       },
-      paginate: async (
-        method: (parameters: Record<string, unknown>) => Promise<unknown>,
-        parameters: Record<string, unknown>,
-      ) => method(parameters),
+      paginate: Object.assign(
+        async (
+          method: (parameters: Record<string, unknown>) => Promise<unknown>,
+          parameters: Record<string, unknown>,
+        ) => method(parameters),
+        {
+          iterator: async function* (
+            method: typeof listWorkflowRuns,
+            parameters: Record<string, unknown>,
+          ) {
+            yield { data: (await method(parameters)).data.workflow_runs };
+          },
+        },
+      ),
     };
-    const context = { repo: { owner: "infinitary-labs", repo: "infinitary-apps" } };
+    const context = {
+      repo: { owner: "infinitary-labs", repo: "infinitary-apps" },
+      payload: { repository: { default_branch: "main" } },
+    };
     const warnings: string[] = [];
     const summary = { addRaw: () => summary, write: async () => undefined };
 
     const temp = scratchDir("hosted-chooser-");
     const done: Record<string, { outcome: string; outputs: Record<string, string> }> = {};
     const downloads: string[] = [];
-    const first = steps.findIndex((step) => step.id === "hosted-timing-run");
+    const first = steps.findIndex((step) => step.id === "timing-inventory");
     const last = steps.findIndex((step) => step.id === "select");
     for (const step of steps.slice(first, last + 1)) {
-      // That step always makes its folder and jobs file; with no passing main run both are empty.
-      if (step.id === "linux-timing-runs") {
-        mkdirSync(join(temp, "linux-journey-times"));
-        writeFileSync(join(temp, "linux-journey-jobs.json"), "[]");
-        continue;
-      }
       if (step.if !== undefined && workflowValue(step.if, { inputs, vars, steps: done }) !== true)
         continue;
       const outputs: Record<string, string> = {};
-      if (step.id === "hosted-timing-run") {
+      if (step.uses?.startsWith("actions/github-script@")) {
         await githubScript(String(step.with?.script), [
           "core",
           "github",
@@ -807,11 +859,22 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
           {
             setOutput: (name: string, value: unknown) => (outputs[name] = String(value)),
             warning: (message: string) => warnings.push(message),
+            notice: (message: string) => notices.push(message),
             summary,
           },
           github,
           context,
-          { env: { RUNNER_TEMP: temp } },
+          {
+            env: {
+              RUNNER_TEMP: temp,
+              ...Object.fromEntries(
+                Object.entries(step.env ?? {}).map(([name, value]) => [
+                  name,
+                  workflowString(value, { steps: done }),
+                ]),
+              ),
+            },
+          },
           createRequire(import.meta.url),
         );
       } else if (step.uses?.startsWith("actions/download-artifact@")) {
@@ -848,9 +911,10 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     }
     const placement = JSON.parse(readFileSync(join(temp, "placement.json"), "utf8")) as {
       linux: { lane: string; files: string }[];
+      mac: string[];
       timingSource: string;
     };
-    return { placement, warnings, downloads };
+    return { placement, warnings, downloads, reads, notices };
   };
   const placedFiles = (placement: { linux: { files: string }[] }) =>
     placement.linux.flatMap((part) => part.files.split(" ")).toSorted();
@@ -873,6 +937,44 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const serial = (placement: typeof hosted) =>
       placement.linux.filter((part) => part.lane === "desktop").length;
     expect(serial(hosted)).toBeGreaterThan(serial(pc));
+  });
+
+  // Only a complete inventory can establish that an optional source is absent.
+  it("places the same files and Mac round with absent or empty timing sources", async () => {
+    const absent = await chooseHosted({}, undefined, "absent");
+    const empty = await chooseHosted({}, undefined, "empty");
+    const populated = await chooseHosted({});
+    expect(absent.reads).toEqual([]);
+    expect(absent.notices.map((notice) => notice.split(" ")[0])).toEqual([
+      "verify.yml",
+      "journeys.yml",
+      "batch-pull-request.yml",
+    ]);
+    expect(empty.reads).toEqual([
+      "verify.yml",
+      "batch-pull-request.yml",
+      "verify.yml",
+      "journeys.yml",
+    ]);
+    expect(absent.placement).toEqual(empty.placement);
+    for (const result of [absent, populated]) {
+      expect(placedFiles(result.placement)).toEqual(hostedRequest().toSorted());
+      expect(result.placement.mac.toSorted()).toEqual(hostedRequest().toSorted());
+    }
+  });
+
+  it.each([
+    ["forbidden", "HTTP 403"],
+    ["unavailable", "HTTP 502"],
+    ["run-list unavailable", "HTTP 502"],
+    ["unknown", "HTTP 404"],
+    ["incomplete", "Incomplete optional timing workflow inventory"],
+  ] as const)("rejects %s history reads without placing journeys", async (history, error) => {
+    await expect(chooseHosted({}, undefined, history)).rejects.toThrow(error);
+  });
+
+  it.each([403, 404])("rejects batch job history HTTP %s", async (status) => {
+    await expect(chooseHosted({}, { 1: httpError(status) })).rejects.toThrow(`HTTP ${status}`);
   });
 
   /**

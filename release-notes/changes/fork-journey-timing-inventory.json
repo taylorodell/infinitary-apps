@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "fork-journey-timing-inventory",
+      "reason": "Repository CI only: optional timing history no longer blocks journey placement when its workflow is not registered on the fork. There is no app change."
+    }
+  ]
+}

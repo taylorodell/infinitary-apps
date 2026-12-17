@@ -1,0 +1,47 @@
+{
+  "total_count": 14,
+  "workflows": [
+    {
+      "path": ".github/workflows/batch-pull-request.yml"
+    },
+    {
+      "path": ".github/workflows/careful-review-check.yml"
+    },
+    {
+      "path": ".github/workflows/check-file-flag.yml"
+    },
+    {
+      "path": ".github/workflows/ci.yml"
+    },
+    {
+      "path": ".github/workflows/contributor-agreement.yml"
+    },
+    {
+      "path": ".github/workflows/contributor-stop.yml"
+    },
+    {
+      "path": ".github/workflows/contributors.yml"
+    },
+    {
+      "path": ".github/workflows/docs-site.yml"
+    },
+    {
+      "path": ".github/workflows/failed-checks.yml"
+    },
+    {
+      "path": ".github/workflows/main.yml"
+    },
+    {
+      "path": ".github/workflows/size-warning.yml"
+    },
+    {
+      "path": ".github/workflows/triage-mark.yml"
+    },
+    {
+      "path": ".github/workflows/unplaced-jobs.yml"
+    },
+    {
+      "path": "dynamic/agents/copilot-pull-request-reviewer"
+    }
+  ]
+}
