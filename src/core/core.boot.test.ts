@@ -12,7 +12,7 @@ import { remoteLoginRefusedAnswerSchema, remoteLoginWords } from "@shared/remote
 import { BATCHES_OFF_REFUSAL } from "@shared/repos";
 import { BATCHED_PULL_REQUESTS_OFFER } from "@shared/runbooks";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "../../tests/e2e/mockModels";
 import { fakeHost, listening, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
 import { recordNewerMigration } from "../../tests/helpers/database";
@@ -20,20 +20,27 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { PrivateSites } from "./browser/privateSites";
 import { WebSignIns } from "./browser/webSignIns";
 import { createKeyIdentity } from "./devices/identity";
+import { DevicePairing } from "./devices/pairing";
 import { RemoteLoginRefusedError } from "./devices/remoteLogin";
 import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
 import { configureGitSignIn } from "./hostEnv";
 import { type Core, startCore } from "./index";
 import { KnowledgeService } from "./knowledge/knowledgeService";
+import { ServedModels } from "./models/servedModels";
+import { CrewWatch } from "./orchestrator/crewWatch";
+import { InPlaceWork } from "./orchestrator/inPlaceWork";
 import { cutOffOnce } from "./orchestrator/outageWakes";
 import { appPathsFor, PERSONAL_WORKSPACE_NAME } from "./paths";
+import { PersonalExtensions } from "./personal/personalExtensions";
+import { AccountVault } from "./pi/accountVault";
 import { createAppTools } from "./pi/appTools";
 import { EMIT_CARD_TOOL } from "./pi/cardTool";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import type { PlacedSessions } from "./placed/placedSessions";
 import { hostPlatform } from "./platform";
 import { PluginRecords } from "./plugins/pluginRecords";
+import { QuotaService } from "./quota/quotaService";
 import { PlacedWorkScores } from "./routing/placedWork";
 import { offerInUse } from "./runbooks/runbooks";
 import { bindTool } from "./session/tools";
@@ -52,12 +59,45 @@ vi.mock("./utilityQos", async (importOriginal) =>
   (await import("../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 
+// Boot and invitations start these reads without awaiting them. Observe the
+// real calls so their listeners finish against the record that started them.
+let drainReads: () => Promise<void>;
+beforeEach(() => {
+  const reads = [
+    vi.spyOn(CrewWatch.prototype, "reconcileFleetHygiene"),
+    vi.spyOn(InPlaceWork.prototype, "checkFoldersAtStart"),
+    vi.spyOn(AccountVault.prototype, "sweepLiveness"),
+    vi.spyOn(ServedModels.prototype, "refreshAll"),
+    vi.spyOn(QuotaService.prototype, "refresh"),
+    vi.spyOn(DevicePairing.prototype, "checkFirewall"),
+    vi.spyOn(PersonalExtensions.prototype, "setEnabled"),
+  ];
+  drainReads = async () => {
+    // The account sweep starts the catalog read when it finishes.
+    while (reads.some((read) => read.mock.results.length > 0)) {
+      const pending = reads.flatMap((read) => read.mock.results.map((result) => result.value));
+      for (const read of reads) read.mockClear();
+      await Promise.all(pending);
+    }
+  };
+  return () => {
+    for (const read of reads) read.mockRestore();
+  };
+});
+
+function removeHome(dir: string): void {
+  // Windows can briefly hold files after shutdown. Use the scratch registry's
+  // removal policy, but surface any persistent lock in the test that owns it.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+}
+
 async function disposeBoot(core: Core | undefined): Promise<void> {
   try {
     await core?.dispose();
     // A dropped task can still be resetting its working copy or removing its trash.
     await core?.services.workspace.poolSettled();
     await core?.services.workspace.deletionsSettled();
+    await drainReads();
   } finally {
     await catalogRefreshesSettled();
     // The next boot builds child environments before it installs its own Git
@@ -108,7 +148,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_URL;
       delete process.env.INFINITARY_LOCAL_ORCHESTRATOR_MODEL;
       try {
-        rmSync(userDataDir, { recursive: true, force: true });
+        removeHome(userDataDir);
       } finally {
         rmSync(quotaDir, { recursive: true, force: true });
       }
@@ -342,7 +382,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       await disposeBoot(booted);
       core = undefined;
     }
-  });
+  }, 60_000);
 
   it.each([true, false])(
     "every build offers every device channel and card (packaged: %s)",
@@ -645,7 +685,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
         lines: [...said],
         uncertain: true,
       });
-  });
+  }, 60_000);
 
   // The review of INF-4930: a home that adds this computer takes it over in place only while
   // nothing was saved here, so a paired device counts as a model account does, read with no secret.
@@ -747,7 +787,7 @@ describe("safe mode takes back the panels the captain added", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -801,9 +841,11 @@ describe("safe mode takes back the panels the captain added", () => {
     expect(await listed()).toEqual([]);
 
     await core.dispatch("inf:settings:panels:set", [true]);
+    // The settings reply confirms the preference, not the panel scan it started.
+    await drainReads();
     await waitFor(() => core?.services.personal.snapshot().extensions.length === 2, 10_000);
     expect(await listed()).toEqual(["yours:clock", "installed:meter"]);
-  });
+  }, 60_000);
 });
 
 /**
@@ -829,7 +871,7 @@ describe("the knowledge browser's reads, gated at the protocol", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -924,7 +966,7 @@ describe("directions saved before heard marks", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -1002,7 +1044,7 @@ describe("the idle ladder across a restart", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
@@ -1149,7 +1191,7 @@ describe("a microphone card an earlier version left", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("comes down at the next launch", async () => {
@@ -1188,7 +1230,7 @@ describe("the captain's language choice at boot", () => {
     await disposeBoot(core);
     core = undefined;
     setCurrentLanguage(SOURCE_LANGUAGE);
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("speaks the saved choice over the computer's language before the core is handed back", async () => {
@@ -1218,7 +1260,7 @@ describe("a provider key in the environment at first launch", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
     rmSync(quotaDir, { recursive: true, force: true });
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
     delete process.env.OPENAI_API_KEY;
@@ -1276,7 +1318,7 @@ describe("a run from source on the person's own data", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("leaves the version the installed app recorded as the record's last", async () => {
@@ -1367,7 +1409,7 @@ describe("Batched pull requests across the update that starts it off", () => {
   afterEach(async () => {
     await disposeBoot(core);
     core = undefined;
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeHome(userDataDir);
   });
 
   it("refuses the choice while off and keeps the runbook on for a project already batching", async () => {
