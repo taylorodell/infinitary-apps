@@ -49,9 +49,13 @@ import { bindTool } from "./session/tools";
 import { openDatabase } from "./storage/db";
 import { InboxStore } from "./storage/inboxStore";
 import { SettingsStore } from "./storage/settingsStore";
+import { ClosedTaskFiles } from "./tasks/closedTaskFiles";
+import { KeptFilesElsewhere } from "./tasks/keptFilesElsewhere";
+import { KeptWorkingFiles } from "./tasks/keptWorkingFiles";
 import { seedTask } from "./tasks/seedTask";
 import { queryTasksAsync } from "./tasks/taskQuery";
 import { TaskService } from "./tasks/taskService";
+import { TaskTempFiles } from "./tasks/taskTemp";
 import { git } from "./workspace/git";
 import { WorkspaceService } from "./workspace/workspaceService";
 
@@ -73,6 +77,11 @@ beforeEach(() => {
     vi.spyOn(QuotaService.prototype, "refresh"),
     vi.spyOn(DevicePairing.prototype, "checkFirewall"),
     vi.spyOn(PersonalExtensions.prototype, "setEnabled"),
+    // File sweeps can write a task note after asynchronous removal or handoff.
+    vi.spyOn(TaskTempFiles.prototype, "sweep"),
+    vi.spyOn(ClosedTaskFiles.prototype, "sweep"),
+    vi.spyOn(KeptWorkingFiles.prototype, "sweep"),
+    vi.spyOn(KeptFilesElsewhere.prototype, "sweep"),
   ];
   drainReads = async () => {
     const failures: unknown[] = [];
@@ -107,8 +116,9 @@ async function disposeBoot(core: Core | undefined): Promise<void> {
     () => core?.dispose(),
     // A dropped task can still be resetting its working copy or removing its trash.
     () => core?.services.workspace.poolSettled(),
-    () => core?.services.workspace.deletionsSettled(),
     drainReads,
+    // File sweeps can enqueue a trash deletion as they finish.
+    () => core?.services.workspace.deletionsSettled(),
     catalogRefreshesSettled,
     // A final quota reading can queue another card broadcast after the
     // supervisor stops. Cancel its snapshot before closing the record.
