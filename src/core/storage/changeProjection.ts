@@ -158,11 +158,12 @@ export function reviewPage(review: MergeReview): string {
 }
 
 function reviewsOf(delivery: TaskDelivery): MergeReview[] {
+  // An approval can reference a review by ID alone. That reference names no request to project.
   return [
     ...(delivery.mergeReviews ?? []),
     ...(delivery.checkTarget ? [delivery.checkTarget] : []),
     ...(delivery.mergeAuthorization?.review ? [delivery.mergeAuthorization.review] : []),
-  ];
+  ].filter((review) => review.number !== undefined);
 }
 
 /** Two managed projects can use the same branch name. A fork review also names another change. */
