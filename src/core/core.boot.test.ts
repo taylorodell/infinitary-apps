@@ -2,6 +2,7 @@ import { X509Certificate } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { CONNECTION_PORT } from "@shared/connection";
 import { parsePairingLink } from "@shared/devices";
 import { currentLanguage, setCurrentLanguage } from "@shared/i18n/current";
@@ -16,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "../../tests/e2e/mockModels";
 import { fakeHost, listening, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
 import { recordNewerMigration } from "../../tests/helpers/database";
+import { deferred } from "../../tests/helpers/deferred";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { PrivateSites } from "./browser/privateSites";
 import { WebSignIns } from "./browser/webSignIns";
@@ -73,12 +75,18 @@ beforeEach(() => {
     vi.spyOn(PersonalExtensions.prototype, "setEnabled"),
   ];
   drainReads = async () => {
-    // The account sweep starts the catalog read when it finishes.
-    while (reads.some((read) => read.mock.results.length > 0)) {
+    const failures: unknown[] = [];
+    do {
       const pending = reads.flatMap((read) => read.mock.results.map((result) => result.value));
       for (const read of reads) read.mockClear();
-      await Promise.all(pending);
-    }
+      for (const result of await Promise.allSettled(pending)) {
+        if (result.status === "rejected") failures.push(result.reason);
+      }
+      // The account sweep's catch, await and then can start a catalog read
+      // after this batch settles. Let the microtask queue drain before checking.
+      await setImmediate();
+    } while (reads.some((read) => read.mock.results.length > 0));
+    if (failures.length) throw new AggregateError(failures, "Background boot reads failed");
   };
   return () => {
     for (const read of reads) read.mockRestore();
@@ -92,21 +100,29 @@ function removeHome(dir: string): void {
 }
 
 async function disposeBoot(core: Core | undefined): Promise<void> {
-  try {
-    await core?.dispose();
+  // A failed shutdown step must not leave other readers running or skip a
+  // writer's close. Windows cannot unlink either database while it is open.
+  const failures: unknown[] = [];
+  for (const step of [
+    () => core?.dispose(),
     // A dropped task can still be resetting its working copy or removing its trash.
-    await core?.services.workspace.poolSettled();
-    await core?.services.workspace.deletionsSettled();
-    await drainReads();
-  } finally {
-    await catalogRefreshesSettled();
+    () => core?.services.workspace.poolSettled(),
+    () => core?.services.workspace.deletionsSettled(),
+    drainReads,
+    catalogRefreshesSettled,
     // The next boot builds child environments before it installs its own Git
     // host lookup. Detach this one before closing the record it reads.
-    configureGitSignIn(undefined);
-    // Node stays alive between boots. Windows cannot unlink open SQLite files.
-    core?.services.knowledge?.close();
-    core?.services.recordDatabase.close();
+    () => configureGitSignIn(undefined),
+    () => core?.services.knowledge?.close(),
+    () => core?.services.recordDatabase.close(),
+  ]) {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error);
+    }
   }
+  if (failures.length) throw new AggregateError(failures, "Boot cleanup failed");
 }
 
 /**
@@ -154,6 +170,55 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
       }
     }
   });
+
+  it("waits for the catalog started by the last account sweep", async () => {
+    const { vault, servedModels } = (await boot(false, false)).services;
+    await drainReads();
+    // Isolate the continuation chain in homeAccountUpkeep: a slower folder
+    // check in the same batch would otherwise mask a premature drain.
+    const sweep = deferred<never[]>();
+    const order: string[] = [];
+    vi.mocked(vault.sweepLiveness).mockReturnValueOnce(sweep.promise);
+    vi.mocked(servedModels.refreshAll).mockImplementationOnce(async () => {
+      await setImmediate();
+      order.push("catalog");
+    });
+    const checkAccounts = async () => {
+      await vault.sweepLiveness().catch(() => []);
+    };
+    const followUp = checkAccounts().then(() => servedModels.refreshAll());
+    const drained = drainReads().then(() => order.push("drained"));
+    sweep.resolve([]);
+    await Promise.all([drained, followUp]);
+    expect(order).toEqual(["catalog", "drained"]);
+  }, 60_000);
+
+  it("finishes sibling reads and closes the record before reporting shutdown and read failures", async () => {
+    const booted = await boot(false, false);
+    const { devices, recordDatabase } = booted.services;
+    const shutdown = new Error("shutdown failed");
+    const read = new Error("read failed");
+    const order: string[] = [];
+    const dispose = booted.dispose;
+    booted.dispose = async () => {
+      await dispose();
+      vi.mocked(devices.checkFirewall)
+        .mockRejectedValueOnce(read)
+        .mockImplementationOnce(async () => {
+          await setImmediate();
+          order.push(recordDatabase.open ? "read" : "closed too soon");
+        });
+      void devices.checkFirewall().catch(() => undefined);
+      void devices.checkFirewall();
+      throw shutdown;
+    };
+    core = undefined;
+    await expect(disposeBoot(booted)).rejects.toMatchObject({
+      errors: [shutdown, { errors: [read] }],
+    });
+    expect(order).toEqual(["read"]);
+    expect(recordDatabase.open).toBe(false);
+  }, 60_000);
 
   // Regression: service composition must honor the host's optional reader capability.
   it.each(["absent", "available", "failed"] as const)(
