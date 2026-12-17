@@ -37,7 +37,9 @@ export class ProjectContributions {
       repos: RepoRegistry;
       tasks?: TaskService;
       broadcastEvent?: (event: FmEvent) => void;
-      forgeFor: (repo: RepoView) => Pick<Forge, "contributions" | "defaultBranch">;
+      forgeFor: (
+        repo: RepoView,
+      ) => Pick<Forge, "changeFor" | "contributions" | "defaultBranch" | "label" | "url">;
       raise: (card: HostCard) => void;
       withdraw?: (id: string, reason: string) => void;
       note: (text: string | Said, outcome: "applied" | "failed") => void;
@@ -61,7 +63,8 @@ export class ProjectContributions {
       (record.delivery?.publicationOrigin !== undefined || record.delivery?.contribution) &&
       (record.worktreeDir || record.branch || record.delivery?.prNumber !== undefined)
     ) {
-      await this.repairUnrouted(taskId, tasks);
+      if (!(await this.cutoverClosedContribution(taskId, tasks)))
+        await this.repairUnrouted(taskId, tasks);
       return undefined;
     }
     if (!discover && !this.options.repos.get(record.repoId)?.contribution) return undefined;
@@ -371,6 +374,96 @@ export class ProjectContributions {
     )
       this.announce(updated);
     return updated;
+  }
+
+  /** A confirmed closed-unmerged upstream request may follow a later fork-only target. */
+  private async cutoverClosedContribution(taskId: string, tasks: TaskService): Promise<boolean> {
+    const record = tasks.get(taskId);
+    const repo = record?.repoId ? this.options.repos.get(record.repoId) : undefined;
+    const projectRoute = repo?.contribution;
+    const taskRoute = record?.delivery?.contribution;
+    const origin = record?.delivery?.publicationOrigin;
+    const request = record?.delivery?.prNumber;
+    const state = record?.delivery?.contributionState;
+    const approval = record?.delivery?.mergeAuthorization;
+    const standingApproval =
+      approval?.status === "standing" ||
+      approval?.queued?.some((queued) => queued.status === "standing") === true ||
+      record?.delivery?.carefulApprovals?.some((careful) => !careful.ended) === true;
+    if (
+      !repo ||
+      !projectRoute?.fork ||
+      projectRoute.destination !== "fork" ||
+      !taskRoute?.fork ||
+      !contributesUpstream(taskRoute) ||
+      !origin ||
+      !record.branch ||
+      request === undefined ||
+      state?.number !== request ||
+      state.state !== "closed" ||
+      record.delivery?.checkTarget !== undefined ||
+      standingApproval ||
+      !contributionOriginMatches(taskRoute.upstream, origin, repo.host?.kind)
+    )
+      return false;
+    const preferredPush = await git(repo.path, ["config", "--get", "remote.origin.pushurl"]).catch(
+      () => "",
+    );
+    const next = {
+      origin: contributionTransport(projectRoute.fork, repo.origin),
+      pushOrigin: contributionTransport(projectRoute.fork, preferredPush || repo.origin),
+      route: projectRoute,
+    };
+    const forkRepo = {
+      ...repo,
+      origin: next.origin,
+      contribution: projectRoute,
+    };
+    const fork = this.options.forgeFor(forkRepo);
+    const base = record.delivery?.prBase ?? (await fork.defaultBranch());
+    const requestOnFork = await fork.changeFor(record.branch, { base });
+    if (requestOnFork?.number === undefined) return false;
+    const copy =
+      record.branch && record.worktreeDir && record.worktreeDir !== repo.path
+        ? {
+            dir: record.worktreeDir,
+            branch: record.branch,
+            remote: { origin: next.origin, pushOrigin: next.pushOrigin },
+          }
+        : undefined;
+    const previousRemote = {
+      origin,
+      pushOrigin: record.delivery?.publicationPushOrigin ?? origin,
+    };
+    if (copy) await preserveWorktreeRemotes(repo.path, [copy]);
+    try {
+      return tasks.delivery.cutoverClosedContribution(
+        taskId,
+        { origin, route: taskRoute, request },
+        {
+          ...next,
+          request: {
+            number: requestOnFork.number,
+            url: fork.url(requestOnFork),
+            label: fork.label(requestOnFork),
+            base: requestOnFork.base,
+            headSha: requestOnFork.headSha,
+          },
+        },
+      );
+    } catch (caught) {
+      if (copy) await preserveWorktreeRemotes(repo.path, [{ ...copy, remote: previousRemote }]);
+      throw caught;
+    } finally {
+      if (copy) {
+        const current = tasks.get(taskId)?.delivery;
+        if (
+          current?.publicationOrigin !== next.origin ||
+          current?.contribution?.destination !== "fork"
+        )
+          await preserveWorktreeRemotes(repo.path, [{ ...copy, remote: previousRemote }]);
+      }
+    }
   }
 
   /**

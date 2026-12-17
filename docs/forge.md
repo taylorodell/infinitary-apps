@@ -131,6 +131,8 @@ Contributing fetches the original project's default branch and pushes task branc
 It never updates the fork's own default branch, so a stale fork does not determine a task's base.
 Target writes serialize, and a new task waits for an in-flight target choice before reading its route.
 A task with a prepared branch keeps its selected route, publication origin and credential-free preferred push transport on its delivery record.
+When the project target later changes to its fork, a prepared task may follow it only while its saved upstream request is confirmed closed and unmerged and no standing merge approval or explicitly selected outside request remains; that task-scoped cutover replaces the route, managed request and stale checks together after resolving the open fork request on its branch.
+Open, merged, approved or explicitly selected upstream requests keep their original route.
 A project's route first read after its tasks already hold working copies, such as when the read at add failed, is recorded on those tasks as the route itself: the contribution and the fork's push address, never the original's alone.
 A task saved earlier with the original's address and no contribution takes the project's saved upstream route when it next prepares, unless it already opened its pull request.
 Each app-owned task branch uses its own named remote for default fetch and push, without enabling worktree-specific configuration or pinning person-owned linked copies.
