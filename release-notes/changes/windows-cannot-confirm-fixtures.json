@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-cannot-confirm-fixtures",
+      "reason": "Test only: the Secrets approval and refusal cases use disposable programs that run on Windows. The app’s behavior is unchanged."
+    }
+  ]
+}

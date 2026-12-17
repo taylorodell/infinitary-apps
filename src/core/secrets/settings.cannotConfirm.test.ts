@@ -42,10 +42,13 @@ import { SecretsSettings } from "./settings";
 // own desktop polkit cannot reach, Settings' notice names setting up an
 // approving device instead, so the view says why while the crew's part is off.
 // Custody and the system confirmation are disposable stand-ins; the program is
-// a real /bin/sh script and the phone's key and signature are real P-256 ones.
+// a real script and the phone's key and signature are real P-256 ones.
 
 type Raised = Omit<Card, "author" | "priority" | "status" | "createdAt">;
 const PHONE = "3B9E1D52-7A4C-4F18-8D6E-2C5A9F0B7E41";
+const windows = process.platform === "win32";
+const system32 = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+const cmd = join(system32, "cmd.exe");
 
 function fixture(
   installed: { install?: SecretsInstall; desktop?: () => Promise<SecretsDesktop | undefined> } = {},
@@ -97,9 +100,15 @@ function fixture(
   const command = settings.commandFor({ task: "deploy-task" });
   const deployRun = async () => {
     const cwd = await realpath(scratchDir("secrets-cannot-confirm-run-"));
-    const script = join(cwd, "deploy.sh");
-    await writeFile(script, 'test -n "$DEPLOY_TOKEN"\n');
-    return { cwd, argv: ["/bin/sh", script], env: { DEPLOY_TOKEN: "website-staging" } };
+    const script = join(cwd, windows ? "deploy.cmd" : "deploy.sh");
+    await writeFile(
+      script,
+      windows
+        ? "@if not defined DEPLOY_TOKEN exit /b 1\r\n@exit /b 0\r\n"
+        : 'test -n "$DEPLOY_TOKEN"\n',
+    );
+    const argv = windows ? [cmd, "/d", "/c", script] : ["/bin/sh", script];
+    return { cwd, argv, env: { DEPLOY_TOKEN: "website-staging" } };
   };
   const deploy = async (run?: Awaited<ReturnType<typeof deployRun>>, id = "deploy-1") => {
     if (!run) await keepDeployment();
@@ -112,7 +121,8 @@ function fixture(
     const labels = () => card()?.actions.map((action) => action.label);
     const state = async () =>
       (await settings.view()).uses.find((one) => one.request === asked.request)?.state;
-    return { asked, card, labels, state };
+    const exitCode = async () => (await command.status(asked.request))?.exitCode;
+    return { asked, card, labels, state, exitCode };
   };
   return {
     settings,
@@ -149,11 +159,15 @@ async function bringFrom(f: ReturnType<typeof fixture>, id: string) {
     taskTitle: () => "Deploy the website",
   });
   f.brings ??= brings;
+  // The bring reader distinguishes a path from a name on PATH by its forward slash.
+  const run = windows
+    ? [cmd.replaceAll("\\", "/"), "/d", "/c", "echo STAGING=example"]
+    : ["/usr/bin/env"];
   return f.brings.commandFor("deploy-task").bring(
     {
       id,
       reason: "Move the staging keys from the old vault",
-      from: { tool: "Old vault", source: { run: ["/usr/bin/env"] }, reads: "lines" },
+      from: { tool: "Old vault", source: { run }, reads: "lines" },
     },
     await realpath(scratchDir("secrets-cannot-confirm-vault-")),
   );
@@ -233,6 +247,8 @@ describe("a use card on a computer that cannot confirm the person", () => {
       }).toString("base64"),
     });
     expect(["launched", "executing", "completed"]).toContain(decided.state);
+    await expect.poll(use.state).toBe("completed");
+    expect(await use.exitCode()).toBe(0);
   });
 });
 
@@ -307,6 +323,7 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const first = await f.deploy(run, "deploy-first");
     await f.click(SECRETS_WORDS.task, first.card());
     await expect.poll(first.state).toBe("completed");
+    expect(await first.exitCode()).toBe(0);
     f.cannotConfirm();
     // The pre-check answers allow for a run the allowance covers, as the run needs no card
     // (docs/secrets.md, "The crew's pre-check").
@@ -314,6 +331,7 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const raised = f.cards.length;
     const again = await f.deploy(run, "deploy-again");
     await expect.poll(again.state).toBe("completed");
+    expect(await again.exitCode()).toBe(0);
     expect(f.cards).toHaveLength(raised);
   });
 
@@ -324,13 +342,15 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const f = fixture();
     await f.keepDeployment();
     const cwd = await realpath(scratchDir("secrets-cannot-confirm-binary-"));
-    const program = join(cwd, "deploy");
-    await copyFile("/usr/bin/true", program);
-    const run = { cwd, argv: [program], env: { DEPLOY_TOKEN: "website-staging" } };
+    const program = join(cwd, windows ? "deploy.exe" : "deploy");
+    await copyFile(windows ? cmd : "/usr/bin/true", program);
+    const argv = windows ? [program, "/d", "/c", "exit 0"] : [program];
+    const run = { cwd, argv, env: { DEPLOY_TOKEN: "website-staging" } };
     const first = await f.deploy(run, "deploy-first");
     await f.click(SECRETS_WORDS.task, first.card());
     await expect.poll(first.state).toBe("completed");
-    await copyFile("/usr/bin/false", program);
+    expect(await first.exitCode()).toBe(0);
+    await copyFile(windows ? join(system32, "where.exe") : "/usr/bin/false", program);
     f.cannotConfirm();
     expect(await f.command.check(run)).toEqual({ problem: "confirmation" });
     const raised = f.cards.length;
@@ -346,11 +366,13 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const first = await f.deploy(run, "deploy-first");
     await f.click(SECRETS_WORDS.always, first.card());
     await expect.poll(first.state).toBe("completed");
+    expect(await first.exitCode()).toBe(0);
     f.cannotConfirm();
     expect(await f.command.check(run)).toMatchObject({ decision: "allow" });
     const raised = f.cards.length;
     const again = await f.deploy(run, "deploy-again");
     await expect.poll(again.state).toBe("completed");
+    expect(await again.exitCode()).toBe(0);
     expect(f.cards).toHaveLength(raised);
   });
 
@@ -414,7 +436,7 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
           take: (request) => f.settings.take(context, request, "take-1"),
         },
         runsDir: scratchDir("secrets-cannot-confirm-runs-"),
-        environment: () => ({ PATH: "/usr/bin:/bin" }),
+        environment: () => ({ PATH: windows ? system32 : "/usr/bin:/bin" }),
       });
     };
     const run = await f.deployRun();
