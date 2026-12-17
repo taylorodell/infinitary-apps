@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { normalizeLineEndings } from "../scripts/text-files.ts";
 import { loadYamlFile, type WorkflowStep } from "./helpers/releaseWorkflows";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -12,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
  * `--prepackaged` run only wraps an app already packaged, such as a disk image's.
  */
 function packagesMacApp(script: string, seen = new Set<string>()): boolean {
-  const lines = script
+  const lines = normalizeLineEndings(script)
     .replace(/\\\n\s*/g, " ")
     .split("\n")
     .map((line) => line.replace(/(^|\s)#.*$/, ""));
@@ -53,6 +54,15 @@ describe("Tailscale helper release contract", () => {
     expect(text).toContain("wireguard-go");
     expect(text).toContain("gvisor");
     expect(text).toContain("Caleb Spare");
+  });
+
+  it.each([
+    ["LF", "\n"],
+    ["CRLF", "\r\n"],
+  ])("distinguishes Mac builds from prepackaged apps across %s continuations", (_, eol) => {
+    const build = `pnpm exec electron-builder \\${eol}  --mac dir`;
+    expect(packagesMacApp(`${build}${eol}`)).toBe(true);
+    expect(packagesMacApp(`${build} \\${eol}  --prepackaged dist${eol}`)).toBe(false);
   });
 
   // Alpha run 47777801703 failed: the signed installer check packaged its

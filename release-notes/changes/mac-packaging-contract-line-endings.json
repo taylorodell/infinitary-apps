@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "mac-packaging-contract-line-endings",
+      "reason": "Only the repository test that identifies Mac packaging jobs changes. The app and its packaging are unchanged."
+    }
+  ]
+}
