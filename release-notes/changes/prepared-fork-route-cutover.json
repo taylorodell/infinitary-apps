@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "prepared-fork-route-cutover",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Closed contributions can move to My fork",
+      "body": "A prepared task can now follow a later My fork target after its original-project pull request is closed without merging. Infinitary keeps open, merged, approved, or explicitly selected requests on their original route.",
+      "picture": {
+        "dark": "prepared-fork-route-cutover-dark.webp",
+        "light": "prepared-fork-route-cutover-light.webp",
+        "alt": "The task’s Info tab lists two pull requests numbered 2. One passed its checks and the other has no reading yet."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

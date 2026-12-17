@@ -373,9 +373,10 @@ export class ChangeChecks {
   }
 
   private assertCheckTarget(record: NonNullable<ReturnType<TaskService["get"]>>): void {
+    const current = this.options.tasks.get(record.id)?.delivery;
     if (
-      this.options.tasks.get(record.id)?.delivery?.checkTarget?.id !==
-      record.delivery?.checkTarget?.id
+      current?.checkTarget?.id !== record.delivery?.checkTarget?.id ||
+      current?.publicationOrigin !== record.delivery?.publicationOrigin
     )
       throw new Error("A newer pull request selection superseded this check reading.");
   }

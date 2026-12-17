@@ -5,6 +5,7 @@ import {
   CONTRIBUTION_MERGE_REFUSAL,
   CONTRIBUTION_WORDS,
   type ContributionProject,
+  contributionOriginMatches,
   contributionTransport,
   preparedPublicationRemote,
   waitingForMaintainers,
@@ -22,7 +23,9 @@ import {
   SETTLE_MERGE,
   setup,
 } from "../../../tests/helpers/crewHarness";
+import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { standingApproval } from "../../../tests/helpers/settleHarness";
 import {
   createForgeResolver,
   type Forge,
@@ -38,6 +41,7 @@ import { createChangeDelivery } from "../orchestrator/changeDelivery";
 import { contributionStatusLine } from "../orchestrator/settleWords";
 import { taskContributesUpstream } from "../orchestrator/workShape";
 import { appPathsFor } from "../paths";
+import { taskPullRequestsOf } from "../storage/changeProjection";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -141,13 +145,25 @@ async function fixture(imported = true, host = "github.com") {
   const withdrawn: string[] = [];
   const events: FmEvent[] = [];
   const branchReader = vi.fn(async () => "main");
+  const forkChange = vi.fn<Forge["changeFor"]>(async () => null);
+  const upstreamPull = vi.fn<NonNullable<Forge["pull"]>>();
+  const forgeFor = vi.fn((repo: RepoView) => ({
+    contributions: operations,
+    defaultBranch: branchReader,
+    pull: contributionOriginMatches(upstream, repo.origin, repo.host?.kind)
+      ? upstreamPull
+      : undefined,
+    changeFor: async (branch: string) =>
+      contributionOriginMatches(fork, repo.origin, repo.host?.kind) ? forkChange(branch) : null,
+    label: (change: NonNullable<Awaited<ReturnType<Forge["changeFor"]>>>) => `#${change.number}`,
+  }));
   const make = (hasWorkingCopy?: (repoId: string) => boolean, tasks?: TaskService) =>
     new ProjectContributions({
       hasWorkingCopy,
       repos,
       tasks,
       broadcastEvent: (event) => events.push(event),
-      forgeFor: (_repo: RepoView) => ({ contributions: operations, defaultBranch: branchReader }),
+      forgeFor,
       raise: (card) => cards.push(card),
       withdraw: (id) => withdrawn.push(id),
       note: (text) => notes.push(typeof text === "string" ? text : englishOf(text)),
@@ -180,6 +196,9 @@ async function fixture(imported = true, host = "github.com") {
     create,
     operations,
     branchReader,
+    forgeFor,
+    forkChange,
+    upstreamPull,
     cards,
     notes,
     withdrawn,
@@ -193,6 +212,66 @@ async function fixture(imported = true, host = "github.com") {
 async function configuredTaskRemote(dir: string): Promise<string> {
   const branch = await git(dir, ["branch", "--show-current"]);
   return git(dir, ["config", "--get", `branch.${branch}.remote`]);
+}
+
+async function preparedUpstreamTask(world: Awaited<ReturnType<typeof fixture>>, id: string) {
+  const tasks = new TaskService({ db: world.db, strict: true });
+  const service = world.make(undefined, tasks);
+  await service.discover(world.repo.id);
+  await service.answer(world.choose(world.offer(), "contribute-upstream"));
+  const workspace = new WorkspaceService(world.paths, { pool: false });
+  const started = await workspace.createTaskWorktree(id, world.folder, undefined, {
+    origin: world.upstream.origin,
+    pushOrigin: world.fork.origin,
+  });
+  seedTask(tasks, {
+    id,
+    title: "Contribute an example",
+    repoId: world.repo.id,
+    repoDir: world.folder,
+    worktreeDir: started.cwd,
+    branch: started.branch,
+    status: "idle",
+  });
+  await service.prepareTask(id, tasks);
+  tasks.delivery.recordChangeEvidence(id, {
+    prNumber: 1780,
+    prUrl: "https://github.com/examples/project/pull/1780",
+    changeLabel: "#1780",
+    prBase: "main",
+    headSha: world.upstreamMain,
+    checks: {
+      headSha: world.upstreamMain,
+      prNumber: 1780,
+      items: [{ name: "example check", state: "success" }],
+      complete: true,
+      absenceDeclared: false,
+    },
+    ci: "green",
+    ciAt: 1,
+    contributionState: { number: 1780, state: "closed" },
+  });
+  const closed: ForgePull = {
+    number: 1780,
+    state: "closed",
+    merged: false,
+    branch: started.branch,
+    headSha: world.upstreamMain,
+    base: "main",
+    readiness: "clean",
+  };
+  world.upstreamPull.mockResolvedValue(closed);
+  // A matching fork request must also be available in the refusal cases.
+  const forkRequest = {
+    number: 2,
+    url: "https://github.com/contributor/project/pull/2",
+    branch: started.branch,
+    headSha: world.forkMain,
+    base: "main",
+    title: "fix: route a prepared fork change",
+  };
+  world.forkChange.mockResolvedValue(forkRequest);
+  return { tasks, service, started, forkRequest, closed };
 }
 
 describe("approved once-per-project contribution consent", () => {
@@ -1134,6 +1213,469 @@ describe("approved once-per-project contribution consent", () => {
     expect(world.repos.get(world.repo.id)?.origin).toBe(world.fork.origin);
     expect(world.repos.get(world.repo.id)?.contribution?.destination).toBe("fork");
     expect(tasks.get(snapshot.id)?.delivery?.contribution?.destination).toBe("upstream");
+  });
+
+  // An optional lookup must not stop a prepared task from resuming on its saved route.
+  it.each(["base", "request"])(
+    "keeps the upstream remote when the fork %s lookup fails",
+    async (read) => {
+      const world = await fixture();
+      const id = "offline-cutover";
+      const { tasks, service, started } = await preparedUpstreamTask(world, id);
+      await service.choose(world.repo.id, "fork");
+      if (read === "base") {
+        tasks.delivery.recordChangeEvidence(id, { prBase: undefined });
+        world.branchReader.mockRejectedValueOnce(new Error("Default branch unavailable"));
+      } else {
+        world.forkChange.mockRejectedValueOnce(new Error("Request unavailable"));
+      }
+      await expect(service.prepareTask(id, tasks)).resolves.toBeUndefined();
+      expect(tasks.get(id)?.delivery).toMatchObject({
+        prNumber: 1780,
+        publicationOrigin: world.upstream.origin,
+        contribution: { destination: "upstream" },
+      });
+      const remote = await configuredTaskRemote(started.cwd);
+      expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
+        world.upstream.origin,
+      );
+      expect(await git(started.cwd, ["config", "--get", `remote.${remote}.pushurl`])).toBe(
+        world.fork.origin,
+      );
+    },
+  );
+
+  it("keeps a shared head's upstream reading and review historical when another request is read", async () => {
+    const world = await fixture();
+    const id = "same-head-cutover";
+    const { tasks, service, started, forkRequest } = await preparedUpstreamTask(world, id);
+    const headSha = world.upstreamMain;
+    const prior = {
+      id: "prior",
+      kind: "github" as const,
+      host: "github.com",
+      owner: "examples",
+      name: "project",
+      number: 1780,
+      headSha,
+      base: "main",
+      branch: started.branch,
+      method: "squash" as const,
+      title: "Contribute an example",
+      at: 1,
+    };
+    tasks.delivery.recordPermissionRecords(id, { mergeReviews: [prior] });
+    const original = tasks.changeFor(id)?.versions.find((v) => v.head === headSha)?.checks;
+    expect(original).toMatchObject({ state: "green", snapshot: { prNumber: 1780 }, at: 1 });
+    await service.choose(world.repo.id, "fork");
+    world.forkChange.mockResolvedValue({ ...forkRequest, headSha });
+    await service.prepareTask(id, tasks);
+    const other = { ...prior, id: "other", owner: "contributor", branch: "docs", number: 3 };
+    tasks.delivery.recordPermissionRecords(id, {
+      checkTarget: other,
+      mergeReviews: [other, prior],
+    });
+    tasks.delivery.recordChangeEvidence(id, {
+      prNumber: 3,
+      prUrl: "https://github.com/contributor/project/pull/3",
+      headSha,
+    });
+    const checks = () => tasks.changeFor(id)?.versions.find((v) => v.head === headSha)?.checks;
+    expect(checks()).toEqual({ formerRequests: [original] });
+    expect(tasks.get(id)?.delivery?.mergeReviews).toContainEqual(prior);
+    expect(tasks.changeFor(id)?.handle).toMatchObject({ number: 2, url: forkRequest.url });
+    tasks.delivery.selectOwnChange(id, { ...forkRequest, headSha });
+    tasks.delivery.recordChangeEvidence(id, {
+      headSha,
+      ci: "red",
+      ciAt: 4,
+      checks: {
+        headSha,
+        prNumber: 2,
+        complete: true,
+        absenceDeclared: false,
+        items: [{ name: "fork build", state: "failure" }],
+      },
+    });
+    expect(checks()).toMatchObject({
+      state: "red",
+      snapshot: { prNumber: 2 },
+      at: 4,
+      formerRequests: [original],
+    });
+    // Another replacement on the same commit must preserve both earlier requests' readings.
+    tasks.delivery.selectOwnChange(id, {
+      number: 4,
+      url: "https://github.com/contributor/project/pull/4",
+      headSha,
+      base: "main",
+    });
+    expect(checks()).toMatchObject({
+      formerRequests: [original, { state: "red", snapshot: { prNumber: 2 }, at: 4 }],
+    });
+    expect(checks()?.snapshot).toBeUndefined();
+  });
+
+  it("keeps matching request numbers in the original project and fork separate", async () => {
+    const world = await fixture();
+    const id = "same-number-cutover";
+    const { tasks, service, forkRequest } = await preparedUpstreamTask(world, id);
+    const other = {
+      id: "original-docs",
+      kind: "github" as const,
+      host: "github.com",
+      owner: "examples",
+      name: "project",
+      number: 2,
+      headSha: world.forkMain,
+      base: "main",
+      branch: "docs",
+      method: "squash" as const,
+      title: "Update documentation",
+      at: 1,
+    };
+    const upstreamUrl = "https://github.com/examples/project/pull/2";
+    tasks.delivery.recordPermissionRecords(id, { mergeReviews: [other] });
+    await service.choose(world.repo.id, "fork");
+    await service.prepareTask(id, tasks);
+    const list = () =>
+      taskPullRequestsOf(tasks.changesFor(id), undefined).sort((a, b) =>
+        (a.url ?? "").localeCompare(b.url ?? ""),
+      );
+    expect.soft(tasks.changeFor(id)?.handle).toMatchObject({ number: 2, url: forkRequest.url });
+    expect.soft(list()).toEqual([
+      { number: 2, url: forkRequest.url },
+      { number: 2, url: upstreamUrl },
+    ]);
+    const reading = (state: "success" | "failure") => ({
+      headSha: world.forkMain,
+      prNumber: 2,
+      complete: true,
+      absenceDeclared: false,
+      items: [{ name: "build", state }],
+    });
+    tasks.delivery.recordChangeEvidence(id, { checks: reading("success"), ci: "green", ciAt: 2 });
+    expect.soft(list()).toEqual([
+      { number: 2, url: forkRequest.url, ci: "green" },
+      { number: 2, url: upstreamUrl },
+    ]);
+    tasks.delivery.recordPermissionRecords(id, { checkTarget: other });
+    tasks.delivery.recordChangeEvidence(id, {
+      prUrl: upstreamUrl,
+      checks: reading("failure"),
+      ci: "red",
+      ciAt: 3,
+    });
+    expect(list()).toEqual([
+      { number: 2, url: forkRequest.url, ci: "green" },
+      { number: 2, url: upstreamUrl, ci: "red" },
+    ]);
+    expect(
+      taskPullRequestsOf(tasks.changesFor(id), 2, upstreamUrl).filter((row) => row.closes),
+    ).toEqual([{ number: 2, url: upstreamUrl, ci: "red", closes: true }]);
+  });
+
+  it("cuts one prepared closed upstream contribution over to the fork as one route", async () => {
+    const world = await fixture();
+    const { tasks, service, started, forkRequest, closed } = await preparedUpstreamTask(
+      world,
+      "closed-route-cutover",
+    );
+    await service.choose(world.repo.id, "fork");
+    world.branchReader.mockResolvedValue("release");
+    const id = "closed-route-cutover";
+    const staysUpstream = async () => {
+      await service.prepareTask(id, tasks);
+      expect(tasks.get(id)?.delivery).toMatchObject({
+        prNumber: 1780,
+        publicationOrigin: world.upstream.origin,
+        prBase: "main",
+      });
+    };
+    for (const mismatch of [
+      { base: "release" },
+      { branch: "another-branch" },
+      { url: "https://github.com/examples/project/pull/2" },
+    ]) {
+      world.forkChange.mockResolvedValueOnce({ ...forkRequest, ...mismatch });
+      await staysUpstream();
+    }
+    world.upstreamPull.mockResolvedValueOnce({ ...closed, state: "open" });
+    await staysUpstream();
+    world.upstreamPull.mockResolvedValueOnce({ ...closed, merged: true });
+    await staysUpstream();
+    world.upstreamPull.mockRejectedValueOnce(new Error("No host response"));
+    await staysUpstream();
+
+    const other = { branch: "release-docs", revisions: [], receipts: [] };
+    const offer = {
+      cardId: "release",
+      offerId: "docs",
+      headSha: world.upstreamMain,
+      shownFor: 3,
+      at: 1,
+    };
+    tasks.delivery.recordChangeEvidence(id, {
+      presentation: { branch: started.branch, revisions: [], receipts: [] },
+      presentations: [other],
+    });
+    tasks.delivery.recordPermissionRecords(id, {
+      completionOffers: [
+        offer,
+        { ...offer, cardId: "upstream", offerId: "old", prNumber: 1780, shownFor: 1780 },
+      ],
+    });
+    const late = deferred<null>();
+    const delivery = createChangeDelivery({
+      tasks,
+      repos: world.repos,
+      forgeFor: createForgeResolver({
+        github: ({ owner }) =>
+          ({
+            kind: "github",
+            hasChecks: true,
+            changeFor: owner === "contributor" ? world.forkChange : () => late.promise,
+            pull: owner === "contributor" ? undefined : world.upstreamPull,
+            checks: async () => ({
+              complete: true,
+              items: [{ name: "fork build", state: "success" }],
+            }),
+            label: () => "#2",
+            url: () => forkRequest.url,
+          }) as unknown as Forge,
+      }),
+    });
+    const watching = delivery.checks.readWatched(id);
+    const checking = delivery.checks.run(id);
+    await service.prepareTask(id, tasks);
+    late.resolve(null);
+    const [watched, checked] = await Promise.all([watching, checking]);
+    const cutover = tasks.get(id)?.delivery;
+    expect(cutover).toMatchObject({
+      prNumber: 2,
+      prUrl: forkRequest.url,
+      headSha: forkRequest.headSha,
+      contribution: { destination: "fork", upstream: world.upstream, fork: world.fork },
+      publicationOrigin: world.fork.origin,
+      publicationPushOrigin: world.fork.origin,
+    });
+    expect(watched).toMatchObject({ kind: "failed" });
+    expect(checked).toMatchObject({ recorded: false });
+    expect(world.upstreamPull).toHaveBeenCalledWith(1780);
+    expect(world.forkChange).toHaveBeenCalledWith(started.branch);
+    expect(
+      world.forgeFor.mock.calls.some(
+        ([repo]) => repo.origin === world.fork.origin && repo.contribution?.destination === "fork",
+      ),
+    ).toBe(true);
+    expect(cutover?.changeLabel).toBe("#2");
+    expect(cutover?.prBase).toBe("main");
+    expect(cutover?.checks).toBeUndefined();
+    expect(cutover?.ci).toBeUndefined();
+    expect(cutover?.contributionState).toBeUndefined();
+    expect(cutover?.presentation).toBeUndefined();
+    expect(cutover?.presentations).toEqual([other]);
+    expect(cutover?.completionOffers).toMatchObject([offer, { offerId: "old", retired: true }]);
+    const summary = () => taskPullRequestsOf(tasks.changesFor(id), undefined);
+    expect(summary()).toEqual([{ number: 2, url: forkRequest.url }]);
+    expect(
+      tasks.changeFor(id)?.versions.find((version) => version.head === world.upstreamMain)?.checks,
+    ).toMatchObject({ formerRequests: [{ state: "green", snapshot: { prNumber: 1780 } }] });
+    const remote = await configuredTaskRemote(started.cwd);
+    expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
+      world.fork.origin,
+    );
+    expect(await git(started.cwd, ["config", "--get", `remote.${remote}.pushurl`])).toBe(
+      world.fork.origin,
+    );
+
+    const locations: ForgeLocation[] = [];
+    const context = new ChangeContext({
+      tasks,
+      repos: world.repos,
+      forgeFor: createForgeResolver({
+        github: (location) => {
+          locations.push(location);
+          return { kind: "github", changeFor: world.forkChange } as unknown as Forge;
+        },
+      }),
+    });
+    const located = context.locate("closed-route-cutover");
+    if ("said" in located) throw new Error(located.said);
+    expect(locations).toMatchObject([{ owner: "contributor", name: "project" }]);
+    expect(context.savedOwnNumber(located)).toBe(2);
+    // Selecting a different request before the fork's first reading must not
+    // revive the original project's checks in the multi-request summary.
+    const otherUrl = "https://github.com/contributor/project/pull/3";
+    context.select(located.record, {
+      id: "review-release-docs",
+      kind: "github",
+      host: "github.com",
+      owner: "contributor",
+      name: "project",
+      number: 3,
+      headSha: world.upstreamMain,
+      base: "main",
+      branch: other.branch,
+      method: "squash",
+      title: "docs: update release guide",
+      at: 2,
+    });
+    expect(summary()).toEqual([
+      { number: 2, url: forkRequest.url },
+      { number: 3, url: otherUrl },
+    ]);
+    tasks.delivery.recordChangeEvidence(id, {
+      prNumber: 3,
+      prUrl: otherUrl,
+      headSha: world.upstreamMain,
+      ci: "red",
+      ciAt: 3,
+      checks: {
+        prNumber: 3,
+        headSha: world.upstreamMain,
+        items: [{ name: "docs", state: "failure" }],
+        complete: true,
+        absenceDeclared: false,
+      },
+    });
+    expect(summary()).toEqual([
+      { number: 2, url: forkRequest.url },
+      { number: 3, url: otherUrl, ci: "red" },
+    ]);
+    tasks.delivery.selectOwnChange(id, forkRequest);
+    expect(await delivery.checks.run(id)).toMatchObject({
+      recorded: true,
+      checked: { change: { number: 2 } },
+    });
+    expect(tasks.get(id)?.delivery?.checks).toMatchObject({
+      prNumber: 2,
+      items: [{ name: "fork build" }],
+    });
+    expect(summary()).toEqual([
+      { number: 2, url: forkRequest.url, ci: "green" },
+      { number: 3, url: otherUrl, ci: "red" },
+    ]);
+    expect(context.changeRecordOf(located.record, forkRequest)?.handle).toMatchObject({
+      number: 2,
+      url: forkRequest.url,
+    });
+  });
+
+  it.each([
+    { name: "open", state: "open" as const },
+    { name: "merged", state: "merged" as const },
+  ])("keeps a prepared $name upstream contribution on its route", async ({ state }) => {
+    const world = await fixture();
+    const { tasks, service, started } = await preparedUpstreamTask(world, `${state}-route`);
+    tasks.delivery.recordChangeEvidence(`${state}-route`, {
+      contributionState: { number: 1780, state },
+    });
+    await service.choose(world.repo.id, "fork");
+
+    await service.prepareTask(`${state}-route`, tasks);
+    expect(tasks.get(`${state}-route`)?.delivery).toMatchObject({
+      contribution: { destination: "upstream" },
+      publicationOrigin: world.upstream.origin,
+      prNumber: 1780,
+      contributionState: { number: 1780, state },
+    });
+    const remote = await configuredTaskRemote(started.cwd);
+    expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
+      world.upstream.origin,
+    );
+  });
+
+  it("keeps an approved upstream contribution on its approved route", async () => {
+    const world = await fixture();
+    const { tasks, service } = await preparedUpstreamTask(world, "approved-route");
+    tasks.delivery.recordPermissionRecords("approved-route", {
+      mergeAuthorization: standingApproval({
+        target: {
+          ...standingApproval().target,
+          repoId: world.repo.id,
+          owner: "examples",
+          name: "project",
+          prNumber: 1780,
+          branch: tasks.get("approved-route")?.branch as string,
+        },
+      }),
+    });
+    await service.choose(world.repo.id, "fork");
+
+    await service.prepareTask("approved-route", tasks);
+    expect(tasks.get("approved-route")?.delivery).toMatchObject({
+      contribution: { destination: "upstream" },
+      publicationOrigin: world.upstream.origin,
+      prNumber: 1780,
+      mergeAuthorization: { status: "standing" },
+    });
+  });
+
+  it("keeps a Careful-approved upstream contribution on its approved route", async () => {
+    const world = await fixture();
+    const { tasks, service } = await preparedUpstreamTask(world, "careful-approved-route");
+    const headSha = world.upstreamMain;
+    tasks.delivery.recordChangeEvidence("careful-approved-route", {
+      carefulApprovals: [
+        {
+          offerId: "careful-offer",
+          at: 1,
+          target: {
+            repoId: world.repo.id,
+            origin: world.upstream.origin,
+            branch: tasks.get("careful-approved-route")?.branch as string,
+            prNumber: 1780,
+            base: "main",
+          },
+          head: headSha,
+          reviewHead: headSha,
+          proofHead: headSha,
+          proofRevision: 1,
+          scenarioRevision: 1,
+          scope: "same-change",
+        },
+      ],
+    });
+    await service.choose(world.repo.id, "fork");
+
+    await service.prepareTask("careful-approved-route", tasks);
+    expect(tasks.get("careful-approved-route")?.delivery).toMatchObject({
+      contribution: { destination: "upstream" },
+      publicationOrigin: world.upstream.origin,
+      prNumber: 1780,
+      carefulApprovals: [expect.objectContaining({ offerId: "careful-offer" })],
+    });
+  });
+
+  it("keeps an explicitly selected upstream request on its route", async () => {
+    const world = await fixture();
+    const { tasks, service } = await preparedUpstreamTask(world, "selected-outside-route");
+    tasks.delivery.recordPermissionRecords("selected-outside-route", {
+      checkTarget: {
+        id: "outside-request",
+        kind: "github",
+        host: "github.com",
+        owner: "examples",
+        name: "project",
+        number: 1780,
+        headSha: "a".repeat(40),
+        base: "main",
+        branch: "outside-branch",
+        method: "squash",
+        title: "fix: selected upstream request",
+        at: 1,
+      },
+    });
+    await service.choose(world.repo.id, "fork");
+
+    await service.prepareTask("selected-outside-route", tasks);
+    expect(tasks.get("selected-outside-route")?.delivery).toMatchObject({
+      contribution: { destination: "upstream" },
+      publicationOrigin: world.upstream.origin,
+      prNumber: 1780,
+      checkTarget: { number: 1780 },
+    });
   });
 
   it("creates a fork only after the consent click and reuses it after reopening the project owner", async () => {

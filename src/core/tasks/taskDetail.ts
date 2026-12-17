@@ -2,6 +2,7 @@ import { mergeEffectOf } from "@shared/cards";
 import { cardWords } from "@shared/cardWords";
 import { decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import { deliveryFactsOf } from "@shared/deliveryFacts";
+import { sameRequestLink } from "@shared/forge";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
 import { providerLabel, slotSchema } from "@shared/modelSlots";
 import { personalReadOf } from "@shared/personalSet";
@@ -15,7 +16,12 @@ import { isUnstartedWork, type TaskDetail, type TaskEventView } from "@shared/ta
 import { renderKeptAppToolMentions } from "../axi/appToolWords";
 import { sameFilesOf } from "../orchestrator/reviewCarry";
 import { askReceipt } from "../storage/askStore";
-import { currentChange, taskPullRequestsOf } from "../storage/changeProjection";
+import {
+  currentChange,
+  originPage,
+  reviewPage,
+  taskPullRequestsOf,
+} from "../storage/changeProjection";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { standingDependencyWaits } from "./dependencyWaits";
@@ -198,7 +204,8 @@ export function taskDetailOf(
   }
   // Every pull request on the task, from the changes its record keeps,
   // listed only on the record's read (INF-2490).
-  const pullRequests = taskPullRequestsOf(tasks.changesFor(id), finishingChange(options, record));
+  const finishing = finishingChange(options, record);
+  const pullRequests = taskPullRequestsOf(tasks.changesFor(id), finishing?.number, finishing?.url);
   return {
     ...view,
     ...(view.delivery && pullRequests.length > 0
@@ -284,11 +291,11 @@ export function taskDetailOf(
  * closes the task. None otherwise.
  */
 function finishingChange(
-  options: Pick<TaskProtocolOptions, "cards">,
+  options: Pick<TaskProtocolOptions, "cards" | "repos">,
   record: TaskRecord,
-): number | undefined {
-  const current = currentChange(record.delivery, record.branch).number;
-  if (current === undefined) return undefined;
+): { number: number; url?: string } | undefined {
+  const { number, branch } = currentChange(record.delivery, record.branch);
+  if (number === undefined) return undefined;
   const card = options.cards
     .listOpen()
     .filter(
@@ -304,7 +311,18 @@ function finishingChange(
   const offer = record.delivery?.completionOffers?.find(
     (entry) => entry.cardId === card.id && entry.offerId === card.offerId,
   );
-  return (offer?.shownFor ?? offer?.prNumber) === current ? current : undefined;
+  if (!offer || offer.retired || (offer.shownFor ?? offer.prNumber) !== number) return undefined;
+  const destination = offer.destination;
+  // Legacy offers can mark only a unique number. A selection alone is not evidence of an offer.
+  if (!destination) return { number };
+  const target = record.delivery?.checkTarget;
+  if (destination.branch !== branch || destination.repoId !== (target?.repoId ?? record.repoId))
+    return undefined;
+  const forge = target?.kind ?? options.repos.get(destination.repoId)?.host?.kind;
+  const url = originPage(destination.origin, number, forge);
+  return url && sameRequestLink(url, target ? reviewPage(target) : record.delivery?.prUrl)
+    ? { number, url }
+    : undefined;
 }
 
 /**

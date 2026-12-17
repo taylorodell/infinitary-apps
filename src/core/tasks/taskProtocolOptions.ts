@@ -11,7 +11,7 @@ import type { ValidationEvidence } from "@shared/liveValidation";
 import type { ModelChoice } from "@shared/modelChoice";
 import type { ModelReason } from "@shared/modelReason";
 import type { Slot } from "@shared/modelSlots";
-import type { RepoDelivery } from "@shared/repos";
+import type { RepoDelivery, RepoHost } from "@shared/repos";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
 import type { PolicyRepo, TaskRunsOn } from "@shared/taskPolicies";
 import type { TaskActionLine, TaskCardRow, TaskPlace, TaskView } from "@shared/tasks";
@@ -38,7 +38,9 @@ export type TaskProtocolOptions = {
   repos: {
     get(
       id: string,
-    ): ({ name: string; delivery: RepoDelivery; autonomy: boolean } & PolicyRepo) | undefined;
+    ):
+      | ({ name: string; delivery: RepoDelivery; autonomy: boolean; host?: RepoHost } & PolicyRepo)
+      | undefined;
   };
   /** The open card stack: which decision card a task waits on. */
   cards: {

@@ -12,8 +12,7 @@ import type { RepoKind } from "@shared/repos";
 import {
   type ChangeRepo,
   carriesChange,
-  otherChangeNumbers,
-  otherChangeRepoId,
+  otherChanges,
   type ProjectedChange,
   projectChange,
   projectOtherChange,
@@ -146,13 +145,28 @@ function keptReceipt(
  * the base are read apart from it and kept until read again; a head the
  * slot no longer reads keeps its last reading.
  */
-function keptChecks(stored: ChangeChecks | null, fresh: ChangeChecks | null): ChangeChecks | null {
-  if (stored === null || fresh === null) return fresh ?? stored;
-  const { lines: storedLines, ...storedReading } = stored;
-  const { lines: freshLines, ...freshReading } = fresh;
-  const reading = Object.keys(freshReading).length > 0 ? freshReading : storedReading;
+function keptChecks(
+  stored: ChangeChecks | null,
+  fresh: ChangeChecks | null,
+  requestReplaced: boolean,
+): ChangeChecks | null {
+  if (!stored) return fresh;
+  const { lines: storedLines, formerRequests, ...storedReading } = stored;
+  const { lines: freshLines, ...freshReading } = fresh ?? {};
+  // A snapshot alone can show a passing check. Retire it with its state and times,
+  // even when the new request points at exactly the same commit.
+  const historical =
+    requestReplaced && Object.keys(storedReading).length
+      ? [...(formerRequests ?? []), storedReading]
+      : formerRequests;
+  const reading =
+    requestReplaced || Object.keys(freshReading).length ? freshReading : storedReading;
   const lines = freshLines ?? storedLines;
-  return { ...reading, ...(lines ? { lines } : {}) };
+  return {
+    ...reading,
+    ...(historical ? { formerRequests: historical } : {}),
+    ...(lines ? { lines } : {}),
+  };
 }
 
 /** The story's revisions accumulate, because the slot keeps only the newest, the published one and the clicked card's. */
@@ -277,14 +291,21 @@ export class ChangeStore {
     const existing = this.rowForTask(task.id);
     const repo = this.repo(task.repoId);
     if (!repo || (!existing && !carriesChange(task, repo))) return;
-    this.write(existing, task.updatedAt, (recorded) => projectChange(task, repo, recorded));
-    for (const number of otherChangeNumbers(task)) {
+    const ownNumber =
+      existing && existing.repo_id === task.repoId
+        ? (existing.handle_number ?? undefined)
+        : undefined;
+    this.write(existing, task.updatedAt, (recorded) =>
+      projectChange(task, repo, recorded, ownNumber),
+    );
+    for (const review of otherChanges(task)) {
+      const { number } = review;
       // A request number is assigned by its forge repository, not by the managed project.
-      const elsewhere = otherChangeRepoId(task, number);
+      const elsewhere = review.repoId;
       const where = elsewhere ? this.repo(elsewhere) : repo;
       if (!where) continue;
       const project = (recorded: readonly string[]) =>
-        projectOtherChange(task, where, number, recorded);
+        projectOtherChange(task, where, review, recorded);
       const fresh = project([]);
       const rows = prepared(
         this.db,
@@ -408,7 +429,7 @@ export class ChangeStore {
            WHERE change_id = ? AND seq = ?`,
         ).run(
           earliest(stored.at, entry.at),
-          json(keptChecks(parsed(stored.checks_json), entry.checks)),
+          json(keptChecks(parsed(stored.checks_json), entry.checks, requestReplaced)),
           json(entry.review ?? parsed(stored.review_json)),
           json(keptStory(parsed(stored.story_json), entry.story)),
           json(kept(consent, entry.consent)),
@@ -458,7 +479,11 @@ export class ChangeStore {
       repoId,
     ) as { kind: RepoKind; forge_kind: ForgeKind | null; origin: string | null } | undefined;
     if (!row) return undefined;
-    return { kind: row.kind, forge: row.forge_kind ?? forgeOf(row.origin).kind };
+    return {
+      kind: row.kind,
+      origin: row.origin,
+      forge: row.forge_kind ?? forgeOf(row.origin).kind,
+    };
   }
 
   private freshId(): string {

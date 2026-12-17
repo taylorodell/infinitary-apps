@@ -1092,7 +1092,7 @@ export function TaskFactRows({
           <ul className="pull-request-list" data-task-fact="pull-requests">
             {facts.pullRequests.map((pull) => (
               <li
-                key={pull.number}
+                key={pull.url ?? pull.number}
                 className="pull-request-line"
                 data-task-pull-request={pull.number}
                 data-pull-request-closes={pull.closes ? "" : undefined}

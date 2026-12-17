@@ -25,18 +25,23 @@ export type ChangeHandle = z.infer<typeof changeHandleSchema>;
 export const changeRaisedBySchema = z.object({ kind: z.literal("task"), task: z.string() });
 export type ChangeRaisedBy = z.infer<typeof changeRaisedBySchema>;
 
-/** The check facts read at one version: the host's states, when, and the lines against the base. */
-export const changeChecksSchema = z.object({
+const checkReading = z.object({
   state: z.enum(["green", "red", "pending", "no-pr", "merged"]).optional(),
   snapshot: checkSnapshotSchema.optional(),
   at: z.number().optional(),
   startedAt: z.number().optional(),
   finishedAt: z.number().optional(),
+  /** The default branch's newest run of each check the reading found red (INF-1915 fix 1): evidence, never a merge input. */
+  main: mainCheckEvidenceSchema.optional(),
+});
+
+/** The check facts read at one version: the host's states, when, and the lines against the base. */
+export const changeChecksSchema = checkReading.extend({
+  /** Historical only, even when the new request has the same head and number. */
+  formerRequests: z.array(checkReading).optional(),
   lines: z
     .object({ base: z.string(), added: z.number(), deleted: z.number(), at: z.number() })
     .optional(),
-  /** The default branch's newest run of each check the reading found red (INF-1915 fix 1): evidence, never a merge input. */
-  main: mainCheckEvidenceSchema.optional(),
 });
 export type ChangeChecks = z.infer<typeof changeChecksSchema>;
 

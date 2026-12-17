@@ -13,6 +13,7 @@ import {
   type CaptainAllowance,
 } from "@shared/captainAllowances";
 import type { ChangePresentationRecord } from "@shared/changePresentation";
+import type { ContributionRoute } from "@shared/contributions";
 import { englishOf, type Said } from "@shared/i18n/said";
 import {
   checkYesCovers,
@@ -279,6 +280,105 @@ export class TaskDeliveries {
     if (elsewhere.some((field) => Object.hasOwn(facts, field)))
       throw new Error("Change evidence cannot write permissions, turn declarations or history.");
     this.writer.writeDeliveryRecords(id, facts, event);
+  }
+
+  /**
+   * Move one prepared contribution from a confirmed closed-unmerged request
+   * to its project's fork route. The request, checks and completion identity
+   * move in the same record write, and an intervening approval or selection
+   * refuses the cutover without changing the task.
+   */
+  cutoverClosedContribution(
+    id: string,
+    expected: {
+      origin: string;
+      route: ContributionRoute;
+      request: number;
+      branch: string;
+      base?: string;
+      repoId: string;
+    },
+    next: {
+      origin: string;
+      pushOrigin: string;
+      route: ContributionRoute;
+      request: {
+        number: number;
+        url: string | null | undefined;
+        label: string;
+        base: string | undefined;
+        headSha: string;
+      };
+    },
+  ): boolean {
+    return this.writer.write(() => {
+      const record = this.writer.mustGet(id);
+      const delivery = record.delivery;
+      const state = delivery?.contributionState;
+      const approval = delivery?.mergeAuthorization;
+      const standingApproval =
+        approval?.status === "standing" ||
+        approval?.queued?.some((queued) => queued.status === "standing") === true ||
+        delivery?.carefulApprovals?.some((careful) => !careful.ended) === true;
+      if (
+        record.repoId !== expected.repoId ||
+        record.branch !== expected.branch ||
+        delivery?.prBase !== expected.base ||
+        delivery?.publicationOrigin !== expected.origin ||
+        !isDeepStrictEqual(delivery?.contribution, expected.route) ||
+        delivery?.prNumber !== expected.request ||
+        state?.number !== expected.request ||
+        state?.state !== "closed" ||
+        delivery?.checkTarget !== undefined ||
+        standingApproval
+      )
+        return false;
+      const replaced = storyLedgerOf(delivery, record.branch, record.branch);
+      const otherStories = storyLedgers(delivery).filter((ledger) => ledger !== replaced);
+      const completionOffers = delivery.completionOffers?.map((offer) => {
+        const number = offer.shownFor ?? offer.prNumber;
+        const destination = offer.destination;
+        if (number !== undefined && number !== expected.request) return offer;
+        if (
+          destination &&
+          (destination.repoId !== record.repoId ||
+            destination.origin !== expected.origin ||
+            destination.branch !== record.branch)
+        )
+          return offer;
+        return { ...offer, retired: true as const };
+      });
+      this.writer.writeDeliveryRecords(id, {
+        contribution: next.route,
+        contributionState: undefined,
+        publicationOrigin: next.origin,
+        publicationPushOrigin: next.pushOrigin,
+        prNumber: next.request.number,
+        prUrl: next.request.url ?? undefined,
+        changeLabel: next.request.label,
+        prBase: next.request.base,
+        headSha: next.request.headSha,
+        checks: undefined,
+        ci: undefined,
+        ciAt: undefined,
+        ciStartedAt: undefined,
+        ciFinishedAt: undefined,
+        ciObservation: undefined,
+        mainChecks: undefined,
+        ciWatch: undefined,
+        runChecks: undefined,
+        queueStatus: undefined,
+        pullReview: undefined,
+        reviewDraft: undefined,
+        commentCursor: undefined,
+        sentComments: undefined,
+        completionOffers,
+        mergeClick: undefined,
+        seenMerge: undefined,
+        ...placeStories(otherStories, record.branch, record.branch),
+      });
+      return true;
+    })();
   }
 
   /**
