@@ -14,6 +14,7 @@ import type { TaskBoard } from "@shared/tasks";
 import { DEFAULT_USAGE_QUERY, USAGE_TASK_PAGE } from "@shared/usage";
 import type { TestProject } from "vitest/node";
 import { absentKeychain } from "../../src/core/host";
+import { configureGitSignIn } from "../../src/core/hostEnv";
 import { type Core, startCore } from "../../src/core/index";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import type { CrewStory, FreshHomeAnswers, StoryPush } from "./browserProvided";
@@ -198,17 +199,30 @@ async function bootAndRead<T>(
       if (cards) answers.plain["inf:cards:list"] = await picturesAsData(core, cards);
       played = await play?.(core);
     } finally {
-      await core.dispose();
-      await core.services.workspace.poolSettled();
-      await core.services.workspace.deletionsSettled();
+      try {
+        await core.dispose();
+        await core.services.workspace.poolSettled();
+        await core.services.workspace.deletionsSettled();
+      } finally {
+        // The next boot builds a child environment before it installs its
+        // own Git host lookup. The previous lookup reads this record.
+        configureGitSignIn(undefined);
+        // Unlike an app quit, this boot ends without exiting Node. Windows
+        // cannot remove the SQLite files while their writers are still open.
+        core.services.knowledge?.close();
+        core.services.recordDatabase.close();
+      }
     }
     return [answers, played];
   } finally {
-    rmSync(home, { recursive: true, force: true });
-    rmSync(userHome, { recursive: true, force: true });
     for (const [name, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
+    }
+    try {
+      rmSync(home, { recursive: true, force: true });
+    } finally {
+      rmSync(userHome, { recursive: true, force: true });
     }
   }
 }

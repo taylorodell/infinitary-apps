@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-browser-home-cleanup",
+      "reason": "Only the browser test runner changes. It closes the temporary home's database connections before deleting the files on Windows."
+    }
+  ]
+}
