@@ -12,8 +12,7 @@ import type { RepoKind } from "@shared/repos";
 import {
   type ChangeRepo,
   carriesChange,
-  otherChangeNumbers,
-  otherChangeRepoId,
+  otherChanges,
   type ProjectedChange,
   projectChange,
   projectOtherChange,
@@ -299,13 +298,14 @@ export class ChangeStore {
     this.write(existing, task.updatedAt, (recorded) =>
       projectChange(task, repo, recorded, ownNumber),
     );
-    for (const number of otherChangeNumbers(task)) {
+    for (const review of otherChanges(task)) {
+      const { number } = review;
       // A request number is assigned by its forge repository, not by the managed project.
-      const elsewhere = otherChangeRepoId(task, number);
+      const elsewhere = review.repoId;
       const where = elsewhere ? this.repo(elsewhere) : repo;
       if (!where) continue;
       const project = (recorded: readonly string[]) =>
-        projectOtherChange(task, where, number, recorded);
+        projectOtherChange(task, where, review, recorded);
       const fresh = project([]);
       const rows = prepared(
         this.db,
@@ -479,7 +479,11 @@ export class ChangeStore {
       repoId,
     ) as { kind: RepoKind; forge_kind: ForgeKind | null; origin: string | null } | undefined;
     if (!row) return undefined;
-    return { kind: row.kind, forge: row.forge_kind ?? forgeOf(row.origin).kind };
+    return {
+      kind: row.kind,
+      origin: row.origin,
+      forge: row.forge_kind ?? forgeOf(row.origin).kind,
+    };
   }
 
   private freshId(): string {

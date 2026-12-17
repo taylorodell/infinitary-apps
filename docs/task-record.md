@@ -270,7 +270,7 @@ The offline tools under `scripts/` read a saved database's delivery facts throug
 ## A task's change
 
 The change a task carries is a record of its own (INF-1868 piece 1; `src/core/storage/changeStore.ts`, its shape in `src/shared/change.ts`): one `changes` row and one `change_versions` row per observed version.
-A task carries one change on its own branch and one for every other pull request it names on another branch, whoever opened it (INF-2490): each is projected from the facts that name its number (`projectOtherChange`).
+A task carries one change on its own branch and one for every other pull request it names on another branch, whoever opened it (INF-2490): each is projected from the facts that name its repository, branch and number (`projectOtherChange`).
 The task record's read lists every pull request on the task in number order (`pullRequests`, `taskPullRequestsOf`, INF-2490 round two), from every change the record keeps rather than the capped review list: its number, its page where the slot keeps it, the checks last read for it, whether it merged, and whether its merge closes the task - true only for the change the open finishing card was shown for - while `prNumber`, `prUrl` and `changeLabel` keep naming the current one.
 Each change keeps its own saved story: `delivery.presentation`, the one field older readers read, holds the current change's, and `delivery.presentations` every other change's, each naming its branch.
 A change's merged receipt comes from its own merge; the task's close reaches only the current change's receipt.
@@ -287,7 +287,8 @@ A fact that names another branch's pull request belongs to that pull request's c
 When another request occupies the slot, the task's own number comes from its saved change in that project and branch, falling back to its own reviews and unretired merge offers only when no number was saved.
 A review saved before INF-2490 also names whose it was (`owned` or `referenced`); its branch says the same, and the record reads the branch.
 Two pull requests can share a commit or a number.
-The request list distinguishes their repository links, so an upstream review with the same number cannot claim a verified fork request or its checks.
+The request list distinguishes their repository links, so an upstream review with the same number cannot claim a verified fork request, its checks, its story or its approval.
+The closing label follows the open offer’s saved destination and branch, never the selection alone; an older offer with only a number can label a request only if the number is unique.
 A reading or a version override an older release saved before its writer stamped it is the own change's only in a slot that records no other branch's pull request; in one that does, the host cannot tell whose it was, so it is nobody's and the record leaves it out (`docs/saved-data-compatibility.md`, "The change record").
 Consent at a version is the captain's click on a card, an approval carried to a repaired version by a declared repair, or an override given for that version alone; an override given for the whole task sits on the change.
 Every value is a fact the host held or was told; none is a judgment, and a fact the record does not name is left out, never made up.
