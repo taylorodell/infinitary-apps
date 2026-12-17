@@ -45,7 +45,7 @@ source:
   "#usage":
     "b5ee4ecde9b11381"
   "#web-search":
-    "10c7499e6c2c21a0"
+    "06b143d030d2d34a"
   "#image-generation":
     "c71828a1d99f3fb1"
   "#long-conversations":
