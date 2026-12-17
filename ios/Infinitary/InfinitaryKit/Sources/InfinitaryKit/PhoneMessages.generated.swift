@@ -6899,9 +6899,6 @@ public enum PhoneMessages {
     public static func `settingsWebSearchCodexUses`() -> String { PhoneWords.format("settingsWebSearchCodexUses", []) }
     public static func `settingsWebSearchCodexWhere`() -> String { PhoneWords.format("settingsWebSearchCodexWhere", []) }
     public static func `settingsWebSearchExaKeyWhere`() -> String { PhoneWords.format("settingsWebSearchExaKeyWhere", []) }
-    public static func `settingsWebSearchExaName`() -> String { PhoneWords.format("settingsWebSearchExaName", []) }
-    public static func `settingsWebSearchExaUses`() -> String { PhoneWords.format("settingsWebSearchExaUses", []) }
-    public static func `settingsWebSearchExaWhere`() -> String { PhoneWords.format("settingsWebSearchExaWhere", []) }
     public static func `settingsWebSearchHeading`() -> String { PhoneWords.format("settingsWebSearchHeading", []) }
     public static func `settingsWebSearchIntro`() -> String { PhoneWords.format("settingsWebSearchIntro", []) }
     public static func `settingsWebSearchKeep`() -> String { PhoneWords.format("settingsWebSearchKeep", []) }
@@ -14523,9 +14520,6 @@ extension PhoneWords {
         "settingsWebSearchCodexUses": [],
         "settingsWebSearchCodexWhere": [],
         "settingsWebSearchExaKeyWhere": [],
-        "settingsWebSearchExaName": [],
-        "settingsWebSearchExaUses": [],
-        "settingsWebSearchExaWhere": [],
         "settingsWebSearchHeading": [],
         "settingsWebSearchIntro": [],
         "settingsWebSearchKeep": [],

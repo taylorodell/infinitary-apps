@@ -7385,9 +7385,6 @@
     <string name="settingsWebSearchCodexUses">내 Codex 요금제, 그 한도에 포함돼요</string>
     <string name="settingsWebSearchCodexWhere">검색어는 OpenAI로 가요</string>
     <string name="settingsWebSearchExaKeyWhere">검색어는 Exa로 가고, 내 키로 청구돼요</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">무료 공개 검색, 계정 필요 없음</string>
-    <string name="settingsWebSearchExaWhere">Exa가 검색어를 보관할 수 있어요</string>
     <string name="settingsWebSearchHeading">웹 검색</string>
     <string name="settingsWebSearchIntro">선원은 브라우저를 여는 대신 이 목록으로 검색해요. 허용된 경우 각자 자신의 요금제 검색을 쓰고, 아니면 아래에서 처음 허용된 소스를 써요.</string>
     <string name="settingsWebSearchKeep">서비스 유지</string>

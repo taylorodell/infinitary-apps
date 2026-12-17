@@ -157,7 +157,7 @@ function summaryPointView(
 /**
  * The Web search list as Settings draws it: a plan row while this home or a
  * computer that runs work holds an enabled account of its provider, since a
- * crewmate there searches with that computer's own account; Exa Free always.
+ * crewmate there searches with that computer's own account.
  */
 export function webSearchSettingsView(
   services: Pick<CoreServices, "settings" | "vault" | "deviceSignIns" | "webSearchKeys">,

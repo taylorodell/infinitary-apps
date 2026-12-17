@@ -195092,99 +195092,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Queries go to Exa, billed to your key`;
   }
-  function settingsWebSearchExaName() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `Exa Free`;
-      case "de":
-        return `Exa Free`;
-      case "es":
-        return `Exa Free`;
-      case "fr":
-        return `Exa Free`;
-      case "ja":
-        return `Exa Free`;
-      case "ko":
-        return `Exa Free`;
-      case "pt-BR":
-        return `Exa Free`;
-      case "ru":
-        return `Exa Free`;
-      case "vi":
-        return `Exa Free`;
-      case "zh-Hans":
-        return `Exa Free`;
-      case "zh-Hant":
-        return `Exa Free`;
-      case "en-XA":
-        return `[Éẋá Ƒŕéé ~~~]`;
-      case "ar-XB":
-        return `‮Exa Free‬`;
-    }
-    return `Exa Free`;
-  }
-  function settingsWebSearchExaUses() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `بحث عام مجاني، بلا حساب`;
-      case "de":
-        return `Kostenlose öffentliche Suche, kein Konto`;
-      case "es":
-        return `Búsqueda pública gratuita, sin cuenta`;
-      case "fr":
-        return `Recherche publique gratuite, sans compte`;
-      case "ja":
-        return `無料の公開検索、アカウント不要`;
-      case "ko":
-        return `무료 공개 검색, 계정 필요 없음`;
-      case "pt-BR":
-        return `Pesquisa pública gratuita, sem conta`;
-      case "ru":
-        return `Бесплатный публичный поиск, без аккаунта`;
-      case "vi":
-        return `Tìm kiếm công khai miễn phí, không cần tài khoản`;
-      case "zh-Hans":
-        return `免费公开搜索，无需账户`;
-      case "zh-Hant":
-        return `免費公開搜尋，無需帳號`;
-      case "en-XA":
-        return `[Ƒŕéé þûƀļîç šéáŕçĥ, ñö áççöûñţ ~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Free public search, no account‬`;
-    }
-    return `Free public search, no account`;
-  }
-  function settingsWebSearchExaWhere() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `قد تحتفظ Exa بعبارات البحث`;
-      case "de":
-        return `Exa kann Suchanfragen speichern`;
-      case "es":
-        return `Exa puede guardar las búsquedas`;
-      case "fr":
-        return `Exa peut conserver les requêtes`;
-      case "ja":
-        return `Exa が検索語を保存する場合があります`;
-      case "ko":
-        return `Exa가 검색어를 보관할 수 있어요`;
-      case "pt-BR":
-        return `A Exa pode guardar as pesquisas`;
-      case "ru":
-        return `Exa может хранить запросы`;
-      case "vi":
-        return `Exa có thể lưu truy vấn`;
-      case "zh-Hans":
-        return `Exa 可能保留搜索词`;
-      case "zh-Hant":
-        return `Exa 可能保留搜尋詞`;
-      case "en-XA":
-        return `[Éẋá ɱáý ķééþ ǫûéŕîéš ~~~~~~~]`;
-      case "ar-XB":
-        return `‮Exa may keep queries‬`;
-    }
-    return `Exa may keep queries`;
-  }
   function settingsWebSearchHeading() {
     switch (currentLanguage()) {
       case "ar":
@@ -224674,9 +224581,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsWebSearchCodexUses,
     settingsWebSearchCodexWhere,
     settingsWebSearchExaKeyWhere,
-    settingsWebSearchExaName,
-    settingsWebSearchExaUses,
-    settingsWebSearchExaWhere,
     settingsWebSearchHeading,
     settingsWebSearchIntro,
     settingsWebSearchKeep,
@@ -230978,9 +230882,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsWebSearchCodexUses": [],
     "settingsWebSearchCodexWhere": [],
     "settingsWebSearchExaKeyWhere": [],
-    "settingsWebSearchExaName": [],
-    "settingsWebSearchExaUses": [],
-    "settingsWebSearchExaWhere": [],
     "settingsWebSearchHeading": [],
     "settingsWebSearchIntro": [],
     "settingsWebSearchKeep": [],

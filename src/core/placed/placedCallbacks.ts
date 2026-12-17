@@ -157,7 +157,7 @@ async function answerInWords(
     case "inf:work:web-search-choice":
       return (
         callbacks?.webSearchChoice?.() ?? {
-          choice: { codex: false, claude: false, exa: false },
+          choice: { codex: false, claude: false },
           models: {},
         }
       );

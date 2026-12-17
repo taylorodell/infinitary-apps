@@ -45,7 +45,7 @@ export type SessionHostOptions = {
    * own accounts (`besideWebSearch`). Absent, a crewmate here is bound no
    * `web_search`.
    */
-  webSearch?: Pick<BesideWebSearchOptions, "accounts" | "claudeLoginHere" | "exaUrl">;
+  webSearch?: Pick<BesideWebSearchOptions, "accounts" | "claudeLoginHere">;
   /**
    * The pictures made here beside a crewmate, on this computer's own Codex
    * accounts and allowance (`besideImages.ts`). Absent, a crewmate here is

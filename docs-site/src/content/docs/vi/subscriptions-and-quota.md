@@ -397,20 +397,17 @@ Dưới **Trí tuệ**, sau **Mô hình**, **Tìm kiếm trên web** liệt kê 
 - **Codex** tìm kiếm bằng gói Codex của bạn và tính vào hạn mức của gói; truy vấn của thủy thủ đoàn được gửi tới OpenAI. Mục này hiện khi có một gói đăng ký Codex được kết nối.
 - **Claude** tìm kiếm bằng gói Claude của bạn và tính vào hạn mức của gói; truy vấn được gửi tới Anthropic. Mục này hiện khi có một gói đăng ký Claude được kết nối.
 - **Brave Search** và **Exa** xuất hiện khi bạn thêm chúng bằng khóa API của riêng bạn, sau các gói của bạn; truy vấn của chúng được gửi tới dịch vụ đó, tính phí vào khóa của bạn.
-- **Exa Free** là tìm kiếm công khai miễn phí của Exa, không cần tài khoản; Exa có thể lưu các truy vấn nhận được. Mục này luôn có, ở cuối.
 
 Mọi nguồn đều bắt đầu ở trạng thái được cho phép.
 Thủy thủ tìm kiếm bằng tìm kiếm của gói riêng khi nguồn đó được cho phép, nếu không thì bằng nguồn được cho phép đầu tiên trong danh sách.
 Thủy thủ làm việc trên một máy tính khác của bạn sẽ tìm kiếm từ máy đó, bằng các gói đăng ký được kết nối ở đó, và bỏ qua gói mà máy đó không có.
 Chỉ những từ thủy thủ tìm kiếm được gửi đi, không bao giờ là dự án của bạn.
-Khi Exa Free đang bận, thủy thủ được báo rằng nguồn này tạm thời bị giới hạn và thử lại sau hoặc dùng những địa chỉ đã biết.
 Tắt mọi nguồn thì thủy thủ đoàn của bạn không có công cụ tìm kiếm.
 Phím Tab đi tới từng công tắc, và Space bật hoặc tắt công tắc đó.
 
 Dưới danh sách, **Thêm dịch vụ tìm kiếm** có **Brave Search** và **Exa bằng khóa của bạn**, cho một dịch vụ tìm kiếm bạn trả tiền bằng khóa API của riêng bạn.
 Chọn một dịch vụ, dán khóa API của nó rồi chọn **Thêm**; ô nhập không bao giờ hiện khóa, và Escape để hủy.
 Infinitary giữ khóa trong [Bí mật](/vi/secrets/) và chỉ gửi nó tới dịch vụ đó, kèm mỗi lần tìm kiếm.
-Dịch vụ khi đó hiện trong danh sách sau các gói của bạn và trước Exa Free, với công tắc riêng.
 Nếu dịch vụ từ chối khóa của bạn, hàng của nó sẽ báo: gỡ bỏ dịch vụ, rồi thêm lại với một khóa dùng được.
 Để gỡ bỏ một dịch vụ, chọn **Gỡ bỏ** trên hàng của nó, rồi **Gỡ bỏ dịch vụ**; Infinitary quên khóa của nó.
 

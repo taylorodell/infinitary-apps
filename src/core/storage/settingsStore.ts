@@ -190,15 +190,14 @@ const ambientOwnRowSchema = z.strictObject({ styles: ownStylesSchema });
  */
 const colorThemeRowSchema = z.strictObject({ theme: colorThemeSchema, base: themeSchema });
 /**
- * The `web-search` row: the switches of the plan rows and Exa Free, the
- * value part 3 of the Web search list wrote. A build without added services
- * rewrites it whole, so the services live under a row of their own; a row's
- * switch a newer build adds stays as written.
+ * The `web-search` row: the switches of the plan rows, the value part 3 of
+ * the Web search list wrote. A build without added services rewrites it
+ * whole, so the services live under a row of their own; a row's switch a
+ * newer build adds stays as written.
  */
 const savedWebSearchSchema = z.looseObject({
   codex: z.boolean().optional(),
   claude: z.boolean().optional(),
-  exa: z.boolean().optional(),
 });
 type SavedWebSearch = z.infer<typeof savedWebSearchSchema>;
 
@@ -1017,11 +1016,10 @@ export class SettingsStore {
    * as allowed. A saved value this build cannot read reads as none switched.
    */
   getWebSearch(): WebSearchChoice {
-    const { codex, claude, exa } = this.savedWebSearch();
+    const { codex, claude } = this.savedWebSearch();
     const switches: WebSearchChoice = {
       ...(codex === undefined ? {} : { codex }),
       ...(claude === undefined ? {} : { claude }),
-      ...(exa === undefined ? {} : { exa }),
     };
     const known = this.knownServices();
     for (const each of known) if (each.allowed === false) switches[each.service] = false;
@@ -1113,10 +1111,14 @@ export class SettingsStore {
     return read?.every((each) => each !== undefined) ? read : undefined;
   }
 
-  /** The plan rows' and Exa Free's switches; a value this build cannot read reads as none switched. */
+  /** The plan rows' switches; a value this build cannot read reads as none switched. */
   private savedWebSearch(): SavedWebSearch {
     const parsed = savedWebSearchSchema.safeParse(this.get("web-search"));
-    return parsed.success ? parsed.data : {};
+    if (!parsed.success) return {};
+    // Drop the removed route when an older build left its switch behind,
+    // while retaining switches written by a newer build.
+    const { exa: _removed, ...current } = parsed.data as SavedWebSearch & { exa?: unknown };
+    return current;
   }
 
   /** The saved entries as written, or undefined when the list cannot be read. */

@@ -17,7 +17,7 @@ const olderSecrets = z.looseObject({
   entries: z.array(z.looseObject({ consumer: z.enum(["usage-report"]).optional() })),
 });
 const olderWebSearch = z.strictObject({
-  rows: z.array(z.strictObject({ id: z.enum(["codex", "claude", "exa"]), allowed: z.boolean() })),
+  rows: z.array(z.strictObject({ id: z.enum(["codex", "claude"]), allowed: z.boolean() })),
 });
 
 async function setup() {
@@ -33,7 +33,7 @@ async function setup() {
     consumer: "usage-report",
   });
   const view = await secrets.keys.view();
-  const list = webSearchView({ added: ["brave"], exa: false }, (row) => row === "codex", {
+  const list = webSearchView({ added: ["brave"] }, (row) => row === "codex", {
     refused: () => true,
     canKeep: true,
   });
@@ -74,10 +74,7 @@ it("lists an older view the Web search list without the added services, and a cu
   const read = await older.invoke("inf:settings:web-search:get", []);
   expect(olderWebSearch.safeParse(read).success).toBe(true);
   expect(read).toEqual({
-    rows: [
-      { id: "codex", allowed: true },
-      { id: "exa", allowed: false },
-    ],
+    rows: [{ id: "codex", allowed: true }],
   });
   expect(
     webSearchViewSchema.parse(await current.invoke("inf:settings:web-search:get", [])),

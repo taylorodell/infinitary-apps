@@ -1,5 +1,4 @@
 import type { SettingsStore } from "../storage/settingsStore";
-import { exaFreeUrl } from "./exaSearch";
 import { type HomeWebSearchOptions, homeWebSearch } from "./homeWebSearch";
 import { keyedServiceUrl } from "./keyedSearch";
 import { type SearchKeys, type SearchKeysDeps, searchKeys } from "./searchKeys";
@@ -12,7 +11,7 @@ import type { HomeWebSearch } from "./webSearchService";
  * (docs/web-search.md).
  */
 export function openHomeWebSearch(
-  options: Omit<HomeWebSearchOptions, "choice" | "exaUrl" | "services" | "fetch"> & {
+  options: Omit<HomeWebSearchOptions, "choice" | "services"> & {
     keys: SearchKeysDeps["keys"];
     settings: SearchKeysDeps["settings"] & Pick<SettingsStore, "getWebSearch">;
     packaged: boolean;
@@ -31,7 +30,6 @@ export function openHomeWebSearch(
     ...search,
     services: webSearchKeys,
     choice: () => settings.getWebSearch(),
-    exaUrl: exaFreeUrl(packaged),
   });
   return { webSearchKeys, webSearch };
 }

@@ -7385,9 +7385,6 @@
     <string name="settingsWebSearchCodexUses">Gói Codex của bạn, tính vào hạn mức của gói</string>
     <string name="settingsWebSearchCodexWhere">Truy vấn được gửi tới OpenAI</string>
     <string name="settingsWebSearchExaKeyWhere">Truy vấn được gửi tới Exa, tính phí vào khóa của bạn</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">Tìm kiếm công khai miễn phí, không cần tài khoản</string>
-    <string name="settingsWebSearchExaWhere">Exa có thể lưu truy vấn</string>
     <string name="settingsWebSearchHeading">Tìm kiếm trên web</string>
     <string name="settingsWebSearchIntro">Thủy thủ tìm kiếm bằng các nguồn này thay vì mở trình duyệt. Mỗi thủy thủ dùng tìm kiếm của gói riêng khi được cho phép, nếu không thì dùng nguồn được cho phép đầu tiên bên dưới.</string>
     <string name="settingsWebSearchKeep">Giữ dịch vụ</string>

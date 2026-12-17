@@ -54,7 +54,6 @@ Seus logins ficam no seu computador.
 
 Quando um tripulante pesquisa na web, as palavras que ele pesquisa saem para uma fonte que você permite em **Pesquisa na web**, em Ajustes → **Inteligência**, e com elas a sua chave de API quando essa fonte é um serviço que você adicionou.
 Uma pesquisa com o Codex ou o Claude vai para a OpenAI ou a Anthropic pelo seu plano.
-Uma pesquisa com a **Exa Free** vai para a Exa, sem conta e sem nada seu além das palavras; a Exa pode guardá-las.
 Uma pesquisa com um serviço que você adicionou, **Brave Search** ou **Exa**, vai para esse serviço com a chave de API que você deu a ele e é cobrada nessa chave.
 Desligue uma fonte e nenhuma pesquisa vai para ela.
 Veja [Pesquisa na web](/pt-br/subscriptions-and-quota/#web-search).

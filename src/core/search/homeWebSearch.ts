@@ -46,11 +46,8 @@ export type HomeWebSearchOptions = {
     taskId: string,
   ): Promise<{ available: Array<PiModelRef & { slot?: Slot }>; catalog: CatalogModelView[] }>;
   recordUsage: WebSearchServiceOptions["recordUsage"];
-  /** Where Exa Free is asked (`exaFreeUrl`). */
-  exaUrl: string;
   /** The services the person added with their own keys, searched here through Secrets. */
   services?: Pick<SearchKeys, "search">;
-  fetch?: typeof fetch;
 };
 
 export function homeWebSearch(options: HomeWebSearchOptions): HomeWebSearch {
@@ -118,8 +115,6 @@ export function homeWebSearch(options: HomeWebSearchOptions): HomeWebSearch {
             : options.bindAccount(accountId, CODEX_PROVIDER_ID);
         },
         modelOf,
-        exaUrl: options.exaUrl,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
       }),
       ...serviceRows,
     },

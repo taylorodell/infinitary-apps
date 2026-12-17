@@ -297,7 +297,8 @@ The format revision therefore stays at 1.
 
 ## Web search services you add
 
-The Web search list keeps the plan rows' and Exa Free's switches under the settings key `web-search`, and each service added with the person's key under `web-search-services`: its name, its switch when off, whether its key was refused, and its key's Secrets reference, never the key (`docs/web-search.md`, "Services you add").
+The Web search list keeps the plan rows' switches under the settings key `web-search`, and each service added with the person's key under `web-search-services`: its name, its switch when off, whether its key was refused, and its key's Secrets reference, never the key (`docs/web-search.md`, "Services you add").
+An older build's unkeyed row switch is ignored and omitted the next time this build writes `web-search`.
 A build without added services rewrites `web-search` whole and never reads `web-search-services`, so its switches leave the services as they are, and going back to a newer build shows them again.
 Each entry is read on its own: a service a newer build added, or an entry it wrote in another shape, is kept as written, left out of the list and of searches, and while any entry cannot be read no key is forgotten.
 A damaged `web-search-services` value reads as no service added, forgets no key and is never written over, so adding a service fails while it cannot be read.

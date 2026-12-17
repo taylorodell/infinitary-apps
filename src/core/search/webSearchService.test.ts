@@ -5,8 +5,7 @@ import { type RowSearchOutcome, WebSearchService } from "./webSearchService";
 /**
  * INF-10079's approved plan, part 3: a crewmate searches with its own
  * provider's row when that row is on, otherwise with the first row on in the
- * list; results come back between reader-data marks naming the row; a
- * rate-limited Exa Free reads as limited for now, never the browser; and a
+ * list; results come back between reader-data marks naming the row, and a
  * search is counted on the account it ran on.
  */
 
@@ -30,7 +29,7 @@ function service(
   const search = new WebSearchService({
     choice: () => choice,
     connected: (plan) => connected[plan],
-    rows: { codex: row("codex"), claude: row("claude"), exa: row("exa") },
+    rows: { codex: row("codex"), claude: row("claude") },
     recordUsage: (input) => booked.push(input),
     now: () => 0,
   });
@@ -62,21 +61,8 @@ describe("the routed web search", () => {
     expect(answer.text).toMatch(/with Claude: 1 page/);
   });
 
-  it("says Exa Free is limited for now and points away from the browser", async () => {
-    const { search, asked } = service(
-      { codex: false, claude: false },
-      { exa: { searched: false, sources: [], limited: true } },
-    );
-    const answer = await search.search({ taskId: "task-1" }, "electron showInactive");
-    expect(asked).toEqual(["exa"]);
-    expect(answer.isError).toBe(true);
-    expect(answer.text).toBe(
-      'web_search "electron showInactive" found nothing: Exa Free is limited for now. Try again in a while, or use addresses you know; never open a browser to search.',
-    );
-  });
-
   it("sends nothing when every row is off", async () => {
-    const { search, asked } = service({ codex: false, claude: false, exa: false }, {});
+    const { search, asked } = service({ codex: false, claude: false }, {});
     const answer = await search.search({ taskId: "task-1" }, "electron showInactive");
     expect(asked).toEqual([]);
     expect(answer.text).toContain("sent nothing");

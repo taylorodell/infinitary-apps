@@ -197,6 +197,22 @@ describe("a search service's key", () => {
     ]);
   });
 
+  it("ignores and drops the retired unkeyed row when an older build left its switch", async () => {
+    const stand = await brave(() => PAGES);
+    const { db, settings } = setup(stand.url);
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(
+      "web-search",
+      JSON.stringify({ codex: false, claude: true, exa: false }),
+    );
+
+    expect(settings.getWebSearch()).toEqual({ codex: false, claude: true });
+    settings.setWebSearchRow("claude", false);
+    const saved = db.prepare("SELECT value FROM settings WHERE key = ?").get("web-search") as {
+      value: string;
+    };
+    expect(JSON.parse(saved.value)).toEqual({ codex: false, claude: false });
+  });
+
   it("lists and adds services beside an entry a newer build wrote in another shape, keeps it, and then forgets no key", async () => {
     // A server a newer build may add takes an address, not a key.
     const stand = await brave(() => PAGES);

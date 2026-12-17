@@ -31,7 +31,6 @@ import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import { diskPausesAt } from "../placed/diskPauses";
 import { type AccountPool, AccountSelector } from "../routing/accountRouter";
-import { exaFreeUrl } from "../search/exaSearch";
 import type { SessionBinding, SessionFactories } from "../session/session";
 import { placedLeftovers } from "../tasks/leftoverPrograms";
 import { sessionCommitName } from "../workspace/commitName";
@@ -298,7 +297,7 @@ export async function startConversations(options: {
    * home's own Mac, whose window draws the character (`separateMac`).
    */
   belowUi: boolean;
-  /** Whether it runs from a packaged app: an unpackaged one may name its own Exa Free (`exaFreeUrl`). */
+  /** Whether it runs from a packaged app: unpackaged runs may keep development stand-ins. */
   packaged?: boolean;
   log?: (line: string) => void;
 }): Promise<Conversations> {
@@ -479,7 +478,6 @@ export async function startConversations(options: {
     webSearch: {
       accounts: async (providerId) => (await options.signedIn?.())?.vault.list(providerId) ?? [],
       claudeLoginHere: CLAUDE_LOGIN_HERE,
-      exaUrl: exaFreeUrl(options.packaged ?? false),
     },
     // A crewmate's pictures are made here, on this computer's own Codex and Grok accounts (docs/image-generation.md).
     images: {

@@ -8605,9 +8605,6 @@
     <string name="settingsWebSearchCodexUses">خطتك في Codex، تُحتسب من حصتها</string>
     <string name="settingsWebSearchCodexWhere">تذهب عبارات البحث إلى OpenAI</string>
     <string name="settingsWebSearchExaKeyWhere">تذهب عبارات البحث إلى Exa، وتُحتسب على مفتاحك</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">بحث عام مجاني، بلا حساب</string>
-    <string name="settingsWebSearchExaWhere">قد تحتفظ Exa بعبارات البحث</string>
     <string name="settingsWebSearchHeading">البحث على الويب</string>
     <string name="settingsWebSearchIntro">يبحث أفراد الطاقم بهذه المصادر بدلًا من فتح متصفح. يستخدم كل منهم بحث خطته الخاصة عند السماح به، وإلا فأول مصدر مسموح به أدناه.</string>
     <string name="settingsWebSearchKeep">الإبقاء على الخدمة</string>

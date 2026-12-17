@@ -8117,9 +8117,6 @@
     <string name="settingsWebSearchCodexUses">Ваш тариф Codex, расходует его лимит</string>
     <string name="settingsWebSearchCodexWhere">Запросы уходят в OpenAI</string>
     <string name="settingsWebSearchExaKeyWhere">Запросы уходят в Exa, оплата по вашему ключу</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">Бесплатный публичный поиск, без аккаунта</string>
-    <string name="settingsWebSearchExaWhere">Exa может хранить запросы</string>
     <string name="settingsWebSearchHeading">Веб-поиск</string>
     <string name="settingsWebSearchIntro">Члены экипажа ищут с их помощью, а не открывают браузер. Каждый использует поиск своего тарифа, если он разрешён, иначе первый разрешённый источник ниже.</string>
     <string name="settingsWebSearchKeep">Оставить сервис</string>

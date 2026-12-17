@@ -7385,9 +7385,6 @@
     <string name="settingsWebSearchCodexUses">你的 Codex 套餐，计入其额度</string>
     <string name="settingsWebSearchCodexWhere">搜索词发送给 OpenAI</string>
     <string name="settingsWebSearchExaKeyWhere">搜索词发送给 Exa，按你的密钥计费</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">免费公开搜索，无需账户</string>
-    <string name="settingsWebSearchExaWhere">Exa 可能保留搜索词</string>
     <string name="settingsWebSearchHeading">网页搜索</string>
     <string name="settingsWebSearchIntro">船员用这些来源搜索，而不是打开浏览器。允许时，每位船员使用自己套餐的搜索，否则使用下面第一个允许的来源。</string>
     <string name="settingsWebSearchKeep">保留服务</string>

@@ -54,7 +54,6 @@ Thông tin đăng nhập của bạn ở lại trên máy tính của bạn.
 
 Khi thủy thủ tìm kiếm trên web, những từ họ tìm kiếm rời khỏi máy, tới một nguồn bạn cho phép dưới **Tìm kiếm trên web** trong Cài đặt → **Trí tuệ**, kèm khóa API của bạn khi nguồn đó là một dịch vụ bạn đã thêm.
 Một lần tìm kiếm bằng Codex hoặc Claude được gửi tới OpenAI hoặc Anthropic qua gói của bạn.
-Một lần tìm kiếm bằng **Exa Free** được gửi tới Exa, không cần tài khoản và không có gì của bạn ngoài những từ đó; Exa có thể lưu chúng.
 Một lần tìm kiếm bằng dịch vụ bạn đã thêm, **Brave Search** hoặc **Exa**, được gửi tới dịch vụ đó cùng khóa API bạn đã cung cấp, và tính phí vào khóa đó.
 Tắt một nguồn thì không có lần tìm kiếm nào được gửi tới nguồn đó.
 Xem [Tìm kiếm trên web](/vi/subscriptions-and-quota/#web-search).

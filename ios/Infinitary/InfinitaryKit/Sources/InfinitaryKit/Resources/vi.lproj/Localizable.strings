@@ -6650,9 +6650,6 @@
 "settingsWebSearchCodexUses" = "Gói Codex của bạn, tính vào hạn mức của gói";
 "settingsWebSearchCodexWhere" = "Truy vấn được gửi tới OpenAI";
 "settingsWebSearchExaKeyWhere" = "Truy vấn được gửi tới Exa, tính phí vào khóa của bạn";
-"settingsWebSearchExaName" = "Exa Free";
-"settingsWebSearchExaUses" = "Tìm kiếm công khai miễn phí, không cần tài khoản";
-"settingsWebSearchExaWhere" = "Exa có thể lưu truy vấn";
 "settingsWebSearchHeading" = "Tìm kiếm trên web";
 "settingsWebSearchIntro" = "Thủy thủ tìm kiếm bằng các nguồn này thay vì mở trình duyệt. Mỗi thủy thủ dùng tìm kiếm của gói riêng khi được cho phép, nếu không thì dùng nguồn được cho phép đầu tiên bên dưới.";
 "settingsWebSearchKeep" = "Giữ dịch vụ";

@@ -237,7 +237,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | version (replaces SHA, hash) | Version | |
 | waiting on others (sub-line under Working) | wartet auf andere | |
 | Waiting on you (board lane) | Wartet auf dich | |
-| web search (Settings > Intelligence list) | Websuche | Exa Free keeps its own name. |
+| web search (Settings > Intelligence list) | Websuche | |
 | where the project lives | wo das Projekt liegt | "dort, wo das Projekt liegt". |
 | workflow run (GitHub Actions) | Workflow-Lauf | Masculine; "Ein Workflow-Lauf schlägt fehl"; the workflow itself stays "Workflow". |
 | working copy | Arbeitskopie | Replaces worktree. |

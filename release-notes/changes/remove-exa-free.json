@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "remove-exa-free",
+      "kind": "removal",
+      "area": "settings",
+      "title": "Remove the unkeyed Exa web search source",
+      "body": "Web search no longer includes the unkeyed Exa source. Crewmates search only with connected Codex or Claude plans and search services you add with your own API key, while Exa with your own key remains available.",
+      "picture": {
+        "dark": "remove-exa-free-dark.webp",
+        "light": "remove-exa-free-light.webp",
+        "alt": "The Web search list in Settings, Intelligence, with connected Codex and Claude rows and no unkeyed source."
+      },
+      "docsSite": ["subscriptions-and-quota", "what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

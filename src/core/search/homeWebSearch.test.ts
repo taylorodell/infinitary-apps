@@ -113,10 +113,6 @@ function home(options: {
     ],
     catalog: () => [],
     recordUsage: (input) => booked.push(input),
-    exaUrl: "http://127.0.0.1:9/mcp",
-    fetch: async () => {
-      throw new Error("Exa Free must not be asked here");
-    },
   });
   return { service, opened, bound, booked };
 }
