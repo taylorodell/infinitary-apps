@@ -286,7 +286,8 @@ Each of those facts names the pull request it belongs to, and the record binds i
 A fact that names another branch's pull request belongs to that pull request's change, whatever the current selection.
 When another request occupies the slot, the task's own number comes from its saved change in that project and branch, falling back to its own reviews and unretired merge offers only when no number was saved.
 A review saved before INF-2490 also names whose it was (`owned` or `referenced`); its branch says the same, and the record reads the branch.
-Two pull requests can share a commit or a number. The request list distinguishes their repository links, so an upstream review with the same number cannot claim a verified fork request or its checks.
+Two pull requests can share a commit or a number.
+The request list distinguishes their repository links, so an upstream review with the same number cannot claim a verified fork request or its checks.
 A reading or a version override an older release saved before its writer stamped it is the own change's only in a slot that records no other branch's pull request; in one that does, the host cannot tell whose it was, so it is nobody's and the record leaves it out (`docs/saved-data-compatibility.md`, "The change record").
 Consent at a version is the captain's click on a card, an approval carried to a repaired version by a declared repair, or an override given for that version alone; an override given for the whole task sits on the change.
 Every value is a fact the host held or was told; none is a judgment, and a fact the record does not name is left out, never made up.
