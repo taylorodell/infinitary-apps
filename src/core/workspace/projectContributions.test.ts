@@ -23,6 +23,7 @@ import {
   SETTLE_MERGE,
   setup,
 } from "../../../tests/helpers/crewHarness";
+import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
 import {
@@ -1261,7 +1262,7 @@ describe("approved once-per-project contribution consent", () => {
     tasks.delivery.recordPermissionRecords(id, {
       completionOffers: [offer, { ...offer, cardId: "upstream", offerId: "old", shownFor: 1780 }],
     });
-    const late = Promise.withResolvers<null>();
+    const late = deferred<null>();
     const delivery = createChangeDelivery({
       tasks,
       repos: world.repos,
@@ -1312,12 +1313,12 @@ describe("approved once-per-project contribution consent", () => {
     expect(cutover?.presentation).toBeUndefined();
     expect(cutover?.presentations).toEqual([other]);
     expect(cutover?.completionOffers).toMatchObject([offer, { offerId: "old", retired: true }]);
-    const summary = () =>
-      taskPullRequestsOf(tasks.changesFor(id), undefined, tasks.get(id)?.delivery);
+    const summary = () => taskPullRequestsOf(tasks.changesFor(id), undefined);
     expect(summary()).toEqual([{ number: 2, url: forkRequest.url }]);
     expect(
-      tasks.changeFor(id)?.versions.some((version) => version.checks?.snapshot?.prNumber === 1780),
-    ).toBe(true);
+      tasks.changeFor(id)?.versions.find((version) => version.checks?.snapshot?.prNumber === 1780)
+        ?.checks,
+    ).toMatchObject({ formerRequestState: "green" });
     const remote = await configuredTaskRemote(started.cwd);
     expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
       world.fork.origin,
@@ -1341,6 +1342,46 @@ describe("approved once-per-project contribution consent", () => {
     if ("said" in located) throw new Error(located.said);
     expect(locations).toMatchObject([{ owner: "contributor", name: "project" }]);
     expect(context.savedOwnNumber(located)).toBe(2);
+    // Selecting a different request before the fork's first reading must not
+    // revive the original project's checks in the multi-request summary.
+    const otherUrl = "https://github.com/contributor/project/pull/3";
+    context.select(located.record, {
+      id: "review-release-docs",
+      kind: "github",
+      host: "github.com",
+      owner: "contributor",
+      name: "project",
+      number: 3,
+      headSha: world.upstreamMain,
+      base: "main",
+      branch: other.branch,
+      method: "squash",
+      title: "docs: update release guide",
+      at: 2,
+    });
+    expect(summary()).toEqual([
+      { number: 2, url: forkRequest.url },
+      { number: 3, url: otherUrl },
+    ]);
+    tasks.delivery.recordChangeEvidence(id, {
+      prNumber: 3,
+      prUrl: otherUrl,
+      headSha: world.upstreamMain,
+      ci: "red",
+      ciAt: 3,
+      checks: {
+        prNumber: 3,
+        headSha: world.upstreamMain,
+        items: [{ name: "docs", state: "failure" }],
+        complete: true,
+        absenceDeclared: false,
+      },
+    });
+    expect(summary()).toEqual([
+      { number: 2, url: forkRequest.url },
+      { number: 3, url: otherUrl, ci: "red" },
+    ]);
+    tasks.delivery.selectOwnChange(id, forkRequest);
     expect(await delivery.checks.run(id)).toMatchObject({
       recorded: true,
       checked: { change: { number: 2 } },
@@ -1349,7 +1390,10 @@ describe("approved once-per-project contribution consent", () => {
       prNumber: 2,
       items: [{ name: "fork build" }],
     });
-    expect(summary()).toEqual([{ number: 2, url: forkRequest.url, ci: "green" }]);
+    expect(summary()).toEqual([
+      { number: 2, url: forkRequest.url, ci: "green" },
+      { number: 3, url: otherUrl, ci: "red" },
+    ]);
     expect(context.changeRecordOf(located.record, forkRequest)?.handle).toMatchObject({
       number: 2,
       url: forkRequest.url,

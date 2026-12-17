@@ -135,7 +135,8 @@ When the target changes to My fork within the same repository pair, a prepared t
 Preparation verifies the returned fork request's repository, branch and saved base (or the fork's default branch if none was saved), then confirms closure by reading the numbered upstream request again.
 An inconclusive or mismatched read leaves the route unchanged, as does an open, merged, approved or explicitly selected upstream request.
 The task replaces the route and managed request together, retires the original request's offers and clears its current checks without losing the historical readings or other changes' stories.
-The fork's request summary uses its current reading, and checks started on the former route cannot replace it.
+When a change's request link changes identity, the change store keeps the previous request's check state as `formerRequestState` on its version, not as a reading of the new request.
+The fork stays unread even while another request is selected, until its own checks arrive; checks started on the former route cannot replace them.
 A project's route first read after its tasks already hold working copies, such as when the read at add failed, is recorded on those tasks as the route itself: the contribution and the fork's push address, never the original's alone.
 A task saved earlier with the original's address and no contribution takes the project's saved upstream route when it next prepares, unless it already opened its pull request.
 Each app-owned task branch uses its own named remote for default fetch and push, without enabling worktree-specific configuration or pinning person-owned linked copies.

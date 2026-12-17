@@ -401,6 +401,11 @@ export class ChangeStore {
       } else {
         const consent = parsed<ChangeConsent>(stored.consent_json);
         if (requestReplaced && consent) delete consent.override;
+        const checks = parsed<ChangeChecks>(stored.checks_json);
+        if (requestReplaced && checks?.state) {
+          checks.formerRequestState = checks.state;
+          delete checks.state;
+        }
         prepared(
           this.db,
           `UPDATE change_versions SET at = ?, checks_json = ?, review_json = ?, story_json = ?,
@@ -408,7 +413,7 @@ export class ChangeStore {
            WHERE change_id = ? AND seq = ?`,
         ).run(
           earliest(stored.at, entry.at),
-          json(keptChecks(parsed(stored.checks_json), entry.checks)),
+          json(keptChecks(checks, entry.checks)),
           json(entry.review ?? parsed(stored.review_json)),
           json(keptStory(parsed(stored.story_json), entry.story)),
           json(kept(consent, entry.consent)),

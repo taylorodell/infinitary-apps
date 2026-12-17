@@ -25,9 +25,13 @@ export type ChangeHandle = z.infer<typeof changeHandleSchema>;
 export const changeRaisedBySchema = z.object({ kind: z.literal("task"), task: z.string() });
 export type ChangeRaisedBy = z.infer<typeof changeRaisedBySchema>;
 
+const readingState = z.enum(["green", "red", "pending", "no-pr", "merged"]);
+
 /** The check facts read at one version: the host's states, when, and the lines against the base. */
 export const changeChecksSchema = z.object({
-  state: z.enum(["green", "red", "pending", "no-pr", "merged"]).optional(),
+  state: readingState.optional(),
+  /** Historical only: the request changed, even if the new repository reused its number and head. */
+  formerRequestState: readingState.optional(),
   snapshot: checkSnapshotSchema.optional(),
   at: z.number().optional(),
   startedAt: z.number().optional(),
