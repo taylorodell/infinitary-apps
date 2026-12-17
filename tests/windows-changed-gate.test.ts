@@ -77,7 +77,7 @@ describe("the changed gate on Windows", () => {
     const file = join(root, "spacing.css");
     writeFileSync(file, ":root {\r\n  --space-1: 4px;\r\n  --space-2: 8px;\r\n}\r\n");
     expect(normalizedRawImportsPlugin().load(`${file}?raw`)).toBe(
-      'export default ":root {\\n  --space-1: 4px;\\n  --space-2: 8px;\\n}\\n"',
+      'export default ":root {\\n  --space-1: 4px;\\n  --space-2: 8px;\\n}\\n";',
     );
   });
 });
