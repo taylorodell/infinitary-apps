@@ -40,6 +40,7 @@ import { createChangeDelivery } from "../orchestrator/changeDelivery";
 import { contributionStatusLine } from "../orchestrator/settleWords";
 import { taskContributesUpstream } from "../orchestrator/workShape";
 import { appPathsFor } from "../paths";
+import { taskPullRequestsOf } from "../storage/changeProjection";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -143,14 +144,17 @@ async function fixture(imported = true, host = "github.com") {
   const withdrawn: string[] = [];
   const events: FmEvent[] = [];
   const branchReader = vi.fn(async () => "main");
-  const forkChange = vi.fn<NonNullable<Forge["changeFor"]>>(async () => null);
+  const forkChange = vi.fn<Forge["changeFor"]>(async () => null);
+  const upstreamPull = vi.fn<NonNullable<Forge["pull"]>>();
   const forgeFor = vi.fn((repo: RepoView) => ({
     contributions: operations,
     defaultBranch: branchReader,
-    changeFor: async (...args: Parameters<Forge["changeFor"]>) =>
-      contributionOriginMatches(fork, repo.origin, repo.host?.kind) ? forkChange(...args) : null,
+    pull: contributionOriginMatches(upstream, repo.origin, repo.host?.kind)
+      ? upstreamPull
+      : undefined,
+    changeFor: async (branch: string) =>
+      contributionOriginMatches(fork, repo.origin, repo.host?.kind) ? forkChange(branch) : null,
     label: (change: NonNullable<Awaited<ReturnType<Forge["changeFor"]>>>) => `#${change.number}`,
-    url: (change: { url?: string | null }) => change.url ?? null,
   }));
   const make = (hasWorkingCopy?: (repoId: string) => boolean, tasks?: TaskService) =>
     new ProjectContributions({
@@ -193,6 +197,7 @@ async function fixture(imported = true, host = "github.com") {
     branchReader,
     forgeFor,
     forkChange,
+    upstreamPull,
     cards,
     notes,
     withdrawn,
@@ -233,9 +238,9 @@ async function preparedUpstreamTask(world: Awaited<ReturnType<typeof fixture>>, 
     prUrl: "https://github.com/examples/project/pull/1780",
     changeLabel: "#1780",
     prBase: "main",
-    headSha: "a".repeat(40),
+    headSha: world.upstreamMain,
     checks: {
-      headSha: "a".repeat(40),
+      headSha: world.upstreamMain,
       prNumber: 1780,
       items: [{ name: "example check", state: "success" }],
       complete: true,
@@ -245,7 +250,27 @@ async function preparedUpstreamTask(world: Awaited<ReturnType<typeof fixture>>, 
     ciAt: 1,
     contributionState: { number: 1780, state: "closed" },
   });
-  return { tasks, service, workspace, started };
+  const closed: ForgePull = {
+    number: 1780,
+    state: "closed",
+    merged: false,
+    branch: started.branch,
+    headSha: world.upstreamMain,
+    base: "main",
+    readiness: "clean",
+  };
+  world.upstreamPull.mockResolvedValue(closed);
+  // A matching fork request must also be available in the refusal cases.
+  const forkRequest = {
+    number: 2,
+    url: "https://github.com/contributor/project/pull/2",
+    branch: started.branch,
+    headSha: world.forkMain,
+    base: "main",
+    title: "fix: route a prepared fork change",
+  };
+  world.forkChange.mockResolvedValue(forkRequest);
+  return { tasks, service, started, forkRequest, closed };
 }
 
 describe("approved once-per-project contribution consent", () => {
@@ -1191,26 +1216,77 @@ describe("approved once-per-project contribution consent", () => {
 
   it("cuts one prepared closed upstream contribution over to the fork as one route", async () => {
     const world = await fixture();
-    const { tasks, service, started } = await preparedUpstreamTask(world, "closed-route-cutover");
+    const { tasks, service, started, forkRequest, closed } = await preparedUpstreamTask(
+      world,
+      "closed-route-cutover",
+    );
     await service.choose(world.repo.id, "fork");
-    const forkRequest = {
-      number: 2,
-      url: "https://github.com/contributor/project/pull/2",
-      branch: started.branch,
-      headSha: "b".repeat(40),
-      base: "main",
-      title: "fix: route a prepared fork change",
+    world.branchReader.mockResolvedValue("release");
+    const id = "closed-route-cutover";
+    const staysUpstream = async () => {
+      await service.prepareTask(id, tasks);
+      expect(tasks.get(id)?.delivery).toMatchObject({
+        prNumber: 1780,
+        publicationOrigin: world.upstream.origin,
+        prBase: "main",
+      });
     };
-    world.forkChange.mockResolvedValue(forkRequest);
+    for (const mismatch of [
+      { base: "release" },
+      { branch: "another-branch" },
+      { url: "https://github.com/examples/project/pull/2" },
+    ]) {
+      world.forkChange.mockResolvedValueOnce({ ...forkRequest, ...mismatch });
+      await staysUpstream();
+    }
+    world.upstreamPull.mockResolvedValueOnce({ ...closed, state: "open" });
+    await staysUpstream();
+    world.upstreamPull.mockResolvedValueOnce({ ...closed, merged: true });
+    await staysUpstream();
+    world.upstreamPull.mockRejectedValueOnce(new Error("No host response"));
+    await staysUpstream();
 
-    expect(await service.prepareTask("closed-route-cutover", tasks)).toBeUndefined();
-    expect(world.forkChange).toHaveBeenCalledWith(started.branch, { base: "main" });
-    expect(
-      world.forgeFor.mock.calls.some(
-        ([repo]) => repo.origin === world.fork.origin && repo.contribution?.destination === "fork",
-      ),
-    ).toBe(true);
-    const cutover = tasks.get("closed-route-cutover")?.delivery;
+    const other = { branch: "release-docs", revisions: [], receipts: [] };
+    const offer = {
+      cardId: "release",
+      offerId: "docs",
+      headSha: world.upstreamMain,
+      shownFor: 3,
+      at: 1,
+    };
+    tasks.delivery.recordChangeEvidence(id, {
+      presentation: { branch: started.branch, revisions: [], receipts: [] },
+      presentations: [other],
+    });
+    tasks.delivery.recordPermissionRecords(id, {
+      completionOffers: [offer, { ...offer, cardId: "upstream", offerId: "old", shownFor: 1780 }],
+    });
+    const late = Promise.withResolvers<null>();
+    const delivery = createChangeDelivery({
+      tasks,
+      repos: world.repos,
+      forgeFor: createForgeResolver({
+        github: ({ owner }) =>
+          ({
+            kind: "github",
+            hasChecks: true,
+            changeFor: owner === "contributor" ? world.forkChange : () => late.promise,
+            pull: owner === "contributor" ? undefined : world.upstreamPull,
+            checks: async () => ({
+              complete: true,
+              items: [{ name: "fork build", state: "success" }],
+            }),
+            label: () => "#2",
+            url: () => forkRequest.url,
+          }) as unknown as Forge,
+      }),
+    });
+    const watching = delivery.checks.readWatched(id);
+    const checking = delivery.checks.run(id);
+    await service.prepareTask(id, tasks);
+    late.resolve(null);
+    const [watched, checked] = await Promise.all([watching, checking]);
+    const cutover = tasks.get(id)?.delivery;
     expect(cutover).toMatchObject({
       prNumber: 2,
       prUrl: forkRequest.url,
@@ -1219,11 +1295,29 @@ describe("approved once-per-project contribution consent", () => {
       publicationOrigin: world.fork.origin,
       publicationPushOrigin: world.fork.origin,
     });
+    expect(watched).toMatchObject({ kind: "failed" });
+    expect(checked).toMatchObject({ recorded: false });
+    expect(world.upstreamPull).toHaveBeenCalledWith(1780);
+    expect(world.forkChange).toHaveBeenCalledWith(started.branch);
+    expect(
+      world.forgeFor.mock.calls.some(
+        ([repo]) => repo.origin === world.fork.origin && repo.contribution?.destination === "fork",
+      ),
+    ).toBe(true);
     expect(cutover?.changeLabel).toBe("#2");
     expect(cutover?.prBase).toBe("main");
     expect(cutover?.checks).toBeUndefined();
     expect(cutover?.ci).toBeUndefined();
     expect(cutover?.contributionState).toBeUndefined();
+    expect(cutover?.presentation).toBeUndefined();
+    expect(cutover?.presentations).toEqual([other]);
+    expect(cutover?.completionOffers).toMatchObject([offer, { offerId: "old", retired: true }]);
+    const summary = () =>
+      taskPullRequestsOf(tasks.changesFor(id), undefined, tasks.get(id)?.delivery);
+    expect(summary()).toEqual([{ number: 2, url: forkRequest.url }]);
+    expect(
+      tasks.changeFor(id)?.versions.some((version) => version.checks?.snapshot?.prNumber === 1780),
+    ).toBe(true);
     const remote = await configuredTaskRemote(started.cwd);
     expect(await git(started.cwd, ["config", "--get", `remote.${remote}.url`])).toBe(
       world.fork.origin,
@@ -1232,16 +1326,34 @@ describe("approved once-per-project contribution consent", () => {
       world.fork.origin,
     );
 
-    const forge = { changeFor: vi.fn(async () => forkRequest) } as unknown as Forge;
-    const forgeFor = vi.fn(() => forge);
-    const context = new ChangeContext({ tasks, repos: world.repos, forgeFor });
+    const locations: ForgeLocation[] = [];
+    const context = new ChangeContext({
+      tasks,
+      repos: world.repos,
+      forgeFor: createForgeResolver({
+        github: (location) => {
+          locations.push(location);
+          return { kind: "github", changeFor: world.forkChange } as unknown as Forge;
+        },
+      }),
+    });
     const located = context.locate("closed-route-cutover");
-    expect("said" in located ? located.said : undefined).toBeUndefined();
     if ("said" in located) throw new Error(located.said);
-    expect(forgeFor.mock.calls[0]?.[0]).toMatchObject({ origin: world.fork.origin });
-    expect(await context.openRequest(located.forge, located.record, located.branch)).toEqual(
-      forkRequest,
-    );
+    expect(locations).toMatchObject([{ owner: "contributor", name: "project" }]);
+    expect(context.savedOwnNumber(located)).toBe(2);
+    expect(await delivery.checks.run(id)).toMatchObject({
+      recorded: true,
+      checked: { change: { number: 2 } },
+    });
+    expect(tasks.get(id)?.delivery?.checks).toMatchObject({
+      prNumber: 2,
+      items: [{ name: "fork build" }],
+    });
+    expect(summary()).toEqual([{ number: 2, url: forkRequest.url, ci: "green" }]);
+    expect(context.changeRecordOf(located.record, forkRequest)?.handle).toMatchObject({
+      number: 2,
+      url: forkRequest.url,
+    });
   });
 
   it.each([
@@ -1297,7 +1409,7 @@ describe("approved once-per-project contribution consent", () => {
   it("keeps a Careful-approved upstream contribution on its approved route", async () => {
     const world = await fixture();
     const { tasks, service } = await preparedUpstreamTask(world, "careful-approved-route");
-    const headSha = "a".repeat(40);
+    const headSha = world.upstreamMain;
     tasks.delivery.recordChangeEvidence("careful-approved-route", {
       carefulApprovals: [
         {

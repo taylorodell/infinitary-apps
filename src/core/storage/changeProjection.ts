@@ -839,6 +839,7 @@ function otherBranchOf(delivery: TaskDelivery, number: number): string {
 export function taskPullRequestsOf(
   changes: readonly ChangeRecord[],
   finishing: number | undefined,
+  delivery?: TaskDelivery | null,
 ): TaskPullRequest[] {
   const lines = new Map<number, TaskPullRequest>();
   for (const change of changes) {
@@ -846,13 +847,21 @@ export function taskPullRequestsOf(
     if (number === undefined) continue;
     // Versions keep the order the host first saw them, so the newest
     // reading is the one read last, never the last version's (INF-2490).
-    const ci = change.versions.reduce<ChangeVersion | undefined>(
+    const latestCI = change.versions.reduce<ChangeVersion | undefined>(
       (latest, version) =>
         version.checks?.state && (version.checks.at ?? 0) >= (latest?.checks?.at ?? 0)
           ? version
           : latest,
       undefined,
     )?.checks?.state;
+    // A fork cutover keeps the original versions. Even the request number and
+    // head can coincide across repositories, so only the current slot can attest its CI.
+    const ci =
+      delivery?.contribution?.destination === "fork" &&
+      !delivery.checkTarget &&
+      sameRequestLink(delivery.prUrl, change.handle?.url)
+        ? delivery.ci
+        : latestCI;
     const merged = change.receipt?.outcome === "merged";
     lines.set(number, {
       number,

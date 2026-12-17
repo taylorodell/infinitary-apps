@@ -3,7 +3,7 @@
     {
       "id": "prepared-fork-route-cutover",
       "kind": "fix",
-      "area": "Projects",
+      "area": "projects",
       "title": "Closed contributions can move to My fork",
       "body": "A prepared task can now follow a later My fork target after its original-project pull request is closed without merging. Infinitary keeps open, merged, approved, or explicitly selected requests on their original route.",
       "noPicture": "No screen changes; the fix changes how an existing task resolves its pull request and checks.",

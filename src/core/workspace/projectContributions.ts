@@ -13,8 +13,15 @@ import type { FmEvent } from "@shared/events";
 import { forgeOf } from "@shared/forge";
 import { type Said, said } from "@shared/i18n/said";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
-import { type Forge, ForgeAllowanceSpent, ForgeError, ForgeWriteError } from "../forge";
+import {
+  type Forge,
+  ForgeAllowanceSpent,
+  ForgeError,
+  ForgeWriteError,
+  requestLinkAtRepo,
+} from "../forge";
 import { escapeCardText } from "../orchestrator/cardText";
+import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
 import { clearManagedOriginPush, git, preserveWorktreeRemotes, setManagedOriginPush } from "./git";
 import type { RepoRegistry } from "./repoRegistry";
@@ -24,6 +31,12 @@ const stamp = (route: ContributionRoute) =>
   createHash("sha256").update(JSON.stringify(route)).digest("hex");
 
 const offerCardId = (repoId: string) => `card-project-contribution-${repoId}`;
+
+function preparedCopy(record: TaskRecord, repo: RepoView) {
+  return record.branch && record.worktreeDir && record.worktreeDir !== repo.path
+    ? { dir: record.worktreeDir, branch: record.branch }
+    : undefined;
+}
 
 /** Project-owned fork routing, with creation reachable only from an app-authored consent card. */
 export class ProjectContributions {
@@ -39,7 +52,7 @@ export class ProjectContributions {
       broadcastEvent?: (event: FmEvent) => void;
       forgeFor: (
         repo: RepoView,
-      ) => Pick<Forge, "changeFor" | "contributions" | "defaultBranch" | "label" | "url">;
+      ) => Pick<Forge, "changeFor" | "contributions" | "defaultBranch" | "label" | "pull">;
       raise: (card: HostCard) => void;
       withdraw?: (id: string, reason: string) => void;
       note: (text: string | Said, outcome: "applied" | "failed") => void;
@@ -403,7 +416,12 @@ export class ProjectContributions {
       state.state !== "closed" ||
       record.delivery?.checkTarget !== undefined ||
       standingApproval ||
-      !contributionOriginMatches(taskRoute.upstream, origin, repo.host?.kind)
+      taskRoute.upstream.id !== projectRoute.upstream.id ||
+      taskRoute.fork.id !== projectRoute.fork.id ||
+      !contributionOriginMatches(taskRoute.upstream, origin, repo.host?.kind) ||
+      !contributionOriginMatches(projectRoute.upstream, origin, repo.host?.kind) ||
+      !contributionOriginMatches(taskRoute.fork, projectRoute.fork.origin, repo.host?.kind) ||
+      !contributionOriginMatches(projectRoute.fork, repo.origin, repo.host?.kind)
     )
       return false;
     const preferredPush = await git(repo.path, ["config", "--get", "remote.origin.pushurl"]).catch(
@@ -421,39 +439,60 @@ export class ProjectContributions {
     };
     const fork = this.options.forgeFor(forkRepo);
     const base = record.delivery?.prBase ?? (await fork.defaultBranch());
-    const requestOnFork = await fork.changeFor(record.branch, { base });
-    if (requestOnFork?.number === undefined) return false;
-    const copy =
-      record.branch && record.worktreeDir && record.worktreeDir !== repo.path
-        ? {
-            dir: record.worktreeDir,
-            branch: record.branch,
-            remote: { origin: next.origin, pushOrigin: next.pushOrigin },
-          }
-        : undefined;
+    // A branch lookup alone can return a request targeting a different base.
+    const requestOnFork = await fork.changeFor(record.branch);
+    if (
+      requestOnFork?.number === undefined ||
+      requestOnFork.branch !== record.branch ||
+      requestOnFork.base !== base ||
+      !requestOnFork.url ||
+      !requestLinkAtRepo(forkRepo, requestOnFork.url)
+    )
+      return false;
+
+    // Watching ends at closure, but the original request can subsequently reopen or merge.
+    const upstream = this.options.forgeFor({ ...repo, origin, contribution: taskRoute });
+    const confirmed = await upstream.pull?.(request).catch(() => undefined);
+    if (confirmed?.number !== request || confirmed.state !== "closed" || confirmed.merged !== false)
+      return false;
+    const stillSelected = () => {
+      const selected = this.options.repos.get(repo.id);
+      return (
+        selected?.origin === repo.origin &&
+        selected?.contribution &&
+        stamp(selected.contribution) === stamp(projectRoute)
+      );
+    };
+    if (!stillSelected()) return false;
+    const copy = preparedCopy(record, repo);
     const previousRemote = {
       origin,
       pushOrigin: record.delivery?.publicationPushOrigin ?? origin,
     };
-    if (copy) await preserveWorktreeRemotes(repo.path, [copy]);
+    if (copy) await preserveWorktreeRemotes(repo.path, [{ ...copy, remote: next }]);
     try {
+      if (!stillSelected()) return false;
       return tasks.delivery.cutoverClosedContribution(
         taskId,
-        { origin, route: taskRoute, request },
+        {
+          origin,
+          route: taskRoute,
+          request,
+          branch: record.branch,
+          base: record.delivery?.prBase,
+          repoId: repo.id,
+        },
         {
           ...next,
           request: {
             number: requestOnFork.number,
-            url: fork.url(requestOnFork),
+            url: requestOnFork.url,
             label: fork.label(requestOnFork),
             base: requestOnFork.base,
             headSha: requestOnFork.headSha,
           },
         },
       );
-    } catch (caught) {
-      if (copy) await preserveWorktreeRemotes(repo.path, [{ ...copy, remote: previousRemote }]);
-      throw caught;
     } finally {
       if (copy) {
         const current = tasks.get(taskId)?.delivery;
@@ -525,10 +564,7 @@ export class ProjectContributions {
         !opensPullRequest(deliveryForRecord(record, repo.delivery, repo))
       )
         continue;
-      const copy =
-        record.branch && record.worktreeDir && record.worktreeDir !== repo.path
-          ? { dir: record.worktreeDir, branch: record.branch }
-          : undefined;
+      const copy = preparedCopy(record, repo);
       if (record.delivery?.publicationOrigin !== undefined) {
         if (copy) copies.push(copy);
         continue;

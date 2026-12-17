@@ -198,7 +198,11 @@ export function taskDetailOf(
   }
   // Every pull request on the task, from the changes its record keeps,
   // listed only on the record's read (INF-2490).
-  const pullRequests = taskPullRequestsOf(tasks.changesFor(id), finishingChange(options, record));
+  const pullRequests = taskPullRequestsOf(
+    tasks.changesFor(id),
+    finishingChange(options, record),
+    record.delivery,
+  );
   return {
     ...view,
     ...(view.delivery && pullRequests.length > 0

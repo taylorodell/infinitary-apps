@@ -290,7 +290,14 @@ export class TaskDeliveries {
    */
   cutoverClosedContribution(
     id: string,
-    expected: { origin: string; route: ContributionRoute; request: number },
+    expected: {
+      origin: string;
+      route: ContributionRoute;
+      request: number;
+      branch: string;
+      base?: string;
+      repoId: string;
+    },
     next: {
       origin: string;
       pushOrigin: string;
@@ -305,7 +312,8 @@ export class TaskDeliveries {
     },
   ): boolean {
     return this.writer.write(() => {
-      const delivery = this.writer.mustGet(id).delivery;
+      const record = this.writer.mustGet(id);
+      const delivery = record.delivery;
       const state = delivery?.contributionState;
       const approval = delivery?.mergeAuthorization;
       const standingApproval =
@@ -313,6 +321,9 @@ export class TaskDeliveries {
         approval?.queued?.some((queued) => queued.status === "standing") === true ||
         delivery?.carefulApprovals?.some((careful) => !careful.ended) === true;
       if (
+        record.repoId !== expected.repoId ||
+        record.branch !== expected.branch ||
+        delivery?.prBase !== expected.base ||
         delivery?.publicationOrigin !== expected.origin ||
         !isDeepStrictEqual(delivery?.contribution, expected.route) ||
         delivery?.prNumber !== expected.request ||
@@ -322,6 +333,21 @@ export class TaskDeliveries {
         standingApproval
       )
         return false;
+      const replaced = storyLedgerOf(delivery, record.branch, record.branch);
+      const otherStories = storyLedgers(delivery).filter((ledger) => ledger !== replaced);
+      const completionOffers = delivery.completionOffers?.map((offer) => {
+        const number = offer.shownFor ?? offer.prNumber;
+        const destination = offer.destination;
+        if (number !== undefined && number !== expected.request) return offer;
+        if (
+          destination &&
+          (destination.repoId !== record.repoId ||
+            destination.origin !== expected.origin ||
+            destination.branch !== record.branch)
+        )
+          return offer;
+        return { ...offer, retired: true as const };
+      });
       this.writer.writeDeliveryRecords(id, {
         contribution: next.route,
         contributionState: undefined,
@@ -346,11 +372,10 @@ export class TaskDeliveries {
         reviewDraft: undefined,
         commentCursor: undefined,
         sentComments: undefined,
-        completionOffers: undefined,
+        completionOffers,
         mergeClick: undefined,
         seenMerge: undefined,
-        presentation: undefined,
-        presentations: undefined,
+        ...placeStories(otherStories, record.branch, record.branch),
       });
       return true;
     })();
