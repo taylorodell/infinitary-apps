@@ -37,7 +37,7 @@ export type RowSearchOutcome = {
   searched: boolean;
   sources: WebSource[];
   failure?: string;
-  /** The row's service said it is limited for now (Exa Free's rate limit, a service's quota). */
+  /** The row's service said it is limited for now (a service's rate or quota limit). */
   limited?: true;
   /** The added service refused the person's key. */
   refused?: true;
@@ -80,7 +80,7 @@ export class WebSearchService {
   constructor(private readonly options: WebSearchServiceOptions) {}
 
   /** Whether this computer can send a row's searches now: it has the row, and a plan row has an account. */
-  protected serves = (row: Exclude<WebSearchRow, "exa">) =>
+  protected serves = (row: WebSearchRow) =>
     this.options.rows[row] !== undefined && (isSearchService(row) || this.options.connected(row));
 
   /** The rows this search would try, in order, read at the call. */

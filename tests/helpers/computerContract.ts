@@ -632,7 +632,6 @@ export function computerContract(
           return poolOver(said).served(taskId);
         },
         recordUsage: () => {},
-        exaUrl: "http://127.0.0.1:9/",
       });
       expect((await search.answer(THERE, TASK)).models.claude).toBeUndefined();
       await signIns.set({ kind: "use-on", accountId: accounts.second, projects: [PROJECT] });

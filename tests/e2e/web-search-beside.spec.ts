@@ -1,7 +1,5 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -20,11 +18,11 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
 import { regionShot } from "./pictures";
 import { promptInput } from "./prompt";
-import { served, sinceLastUser } from "./providerRequest";
+import { requestToolNames, served } from "./providerRequest";
 import { readSavedData } from "./savedData";
 import {
   WEB_SEARCH_CREW_MARKER,
-  WEB_SEARCH_QUERIES,
+  WEB_SEARCH_NO_TOOL_REPORT,
   webSearchCrew,
 } from "./scenarios/webSearchCrew";
 import { starterFor } from "./starters";
@@ -36,28 +34,21 @@ import { focusOn, pressKey, pressWindowKey, typeInto } from "./windowKeys";
  * accounts, and the home answers only which sources are on, just before each
  * search (docs/web-search.md, "Where it runs"). The home is the built app;
  * the computer that runs work is the helper as the work mode composes it, in
- * this test's own process, joined as another macOS user on this Mac. Exa
- * Free is a stand-in in this process too, which the helper names through
- * `INFINITARY_EXA_URL`; the home's own Exa address is the launch's closed
- * port, so a query reaching the stand-in left from the computer.
+ * this test's own process, joined as another macOS user on this Mac.
  */
 
 const BUILDER = { name: "builder", uid: (process.getuid?.() ?? userInfo().uid) + 1000 };
 const MINI = "Mac mini";
 const GROK = starterFor("xai", "medium");
-const EXA_SETTING = "INFINITARY_EXA_URL";
 
 const runs: HelperRun[] = [];
 const apps: LaunchedApp[] = [];
 const stops: (() => Promise<void>)[] = [];
-const exaBefore = process.env[EXA_SETTING];
 test.afterEach(async () => {
   await Promise.all(runs.splice(0).map((run) => run.stop()));
   await catalogRefreshesSettled();
   for (const app of apps.splice(0)) await app.close();
   while (stops.length) await stops.pop()?.();
-  if (exaBefore === undefined) delete process.env[EXA_SETTING];
-  else process.env[EXA_SETTING] = exaBefore;
 });
 
 /** A project where it lives, a bare repository on this disk, and the home's clone of it. */
@@ -122,41 +113,6 @@ function grokModels(port: number): string {
     models: [{ id: GROK, name: "Mock Grok", input: ["text", "image"] }],
   };
   return JSON.stringify(config);
-}
-
-/** Exa's public search, answering as it does, holding its first answer until `release`. */
-async function exaStandIn() {
-  const bodies: { body: string; headers: Record<string, unknown> }[] = [];
-  let release: () => void = () => {};
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const server = createServer((request, response) => {
-    let body = "";
-    request.on("data", (chunk) => {
-      body += chunk;
-    });
-    request.on("end", async () => {
-      bodies.push({ body, headers: { ...request.headers } });
-      await released;
-      const result = {
-        content: [
-          {
-            type: "text",
-            text: "Title: BrowserWindow | Electron\nURL: https://www.electronjs.org/docs/latest/api/browser-window\nHighlights:\nShows the window but doesn't focus on it.\n",
-          },
-        ],
-      };
-      response.writeHead(200, { "Content-Type": "text/event-stream" });
-      response.end(
-        `event: message\ndata: ${JSON.stringify({ result, jsonrpc: "2.0", id: 1 })}\n\n`,
-      );
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  stops.push(() => new Promise((resolve) => server.close(() => resolve())));
-  const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}/mcp?tools=web_search_exa`, bodies, release };
 }
 
 /** The home, and the Mac mini joined to it from a data folder of its own, in reach. */
@@ -241,9 +197,8 @@ test("a Codex plan only the computer that runs work holds shows its switch in th
   const list = await openIntelligence(app);
   // The home holds no Codex account; the Mac mini's own is what a crewmate there searches with.
   const rows = list.locator("[data-setting-row]");
-  await expect(rows).toHaveCount(2, { timeout: 30_000 });
+  await expect(rows).toHaveCount(1, { timeout: 30_000 });
   await expect(rows.nth(0)).toContainText("Codex");
-  await expect(rows.nth(1)).toContainText(m.settingsWebSearchExaName());
   const codex = switchOf(list, "Codex");
   await expect(codex).toHaveAttribute("aria-checked", "true");
   await pressKey(codex, "Space");
@@ -255,10 +210,8 @@ test("a Codex plan only the computer that runs work holds shows its switch in th
   if (dir) await regionShot(list, join(dir, "web-search-list-codex-there.png"));
 });
 
-test("a crewmate on the computer that runs work searches there, and no query leaves once the home turns the source off", async () => {
-  test.setTimeout(240_000);
-  const exa = await exaStandIn();
-  process.env[EXA_SETTING] = exa.url;
+test("a crewmate on the computer that runs work gets no implicit search source", async () => {
+  test.setTimeout(180_000);
   const { app, page, deviceId } = await homeAndComputer({ scenarios: true });
   const { repo } = await page.evaluate(
     async ({ path, device }) => {
@@ -269,7 +222,6 @@ test("a crewmate on the computer that runs work searches there, and no query lea
     { path: projectWithOrigin(), device: deviceId },
   );
   const goal = `Electron docs: ${WEB_SEARCH_CREW_MARKER}`;
-  // e2e-typed-words: the captain asks for a task in the project
   await ask(app, "Find the showInactive docs for website.", [
     {
       name: "spawn_crewmate",
@@ -283,45 +235,30 @@ test("a crewmate on the computer that runs work searches there, and no query lea
     },
   ]);
   const id = await startedTask(page, "Find the showInactive docs");
-  const view = () =>
-    page.evaluate(
-      (taskId) =>
-        window.infinitary.tasks.board().then((board) => board.tasks.find((t) => t.id === taskId)),
-      id,
-    );
   await expect
-    .poll(async () => (await view())?.executionDeviceId, { timeout: 60_000 })
+    .poll(
+      async () =>
+        (
+          await page.evaluate(
+            (taskId) =>
+              window.infinitary.tasks
+                .board()
+                .then((board) => board.tasks.find((task) => task.id === taskId)),
+            id,
+          )
+        )?.executionDeviceId,
+      { timeout: 60_000 },
+    )
     .toBe(deviceId);
 
-  // The first search reaches Exa Free from the Mac mini, carrying only the query.
-  await expect.poll(() => exa.bodies.length, { timeout: 90_000 }).toBe(1);
-  expect(JSON.parse(exa.bodies[0]?.body ?? "")).toEqual({
-    jsonrpc: "2.0",
-    id: 1,
-    method: "tools/call",
-    params: { name: "web_search_exa", arguments: { query: WEB_SEARCH_QUERIES[0], numResults: 5 } },
-  });
-  expect(exa.bodies[0]?.headers.authorization).toBeUndefined();
-  expect(exa.bodies[0]?.headers.cookie).toBeUndefined();
-
-  // The person turns Exa Free off at the home before that search answers.
-  const list = await openIntelligence(app);
-  const exaSwitch = switchOf(list, m.settingsWebSearchExaName());
-  await pressKey(exaSwitch, "Space");
-  await expect(exaSwitch).toHaveAttribute("aria-checked", "false");
-  await pressKey(exaSwitch, "Escape");
-  exa.release();
-
   const crewRequests = () =>
-    (app.mockProvider?.requestBodies() ?? []).filter(
-      (body) => body.includes(WEB_SEARCH_CREW_MARKER) && body.includes("web_search"),
+    (app.mockProvider?.requestBodies() ?? []).filter((body) =>
+      body.includes(WEB_SEARCH_CREW_MARKER),
     );
-  const answered = () => sinceLastUser(crewRequests().at(-1) ?? "").results;
-  await expect.poll(() => answered().length, { timeout: 90_000 }).toBeGreaterThan(1);
-  const [found, refused] = answered();
-  expect(found).toMatch(/^web_search "electron showInactive" with Exa Free: 1 page\./);
-  expect(found).toContain("https://www.electronjs.org/docs/latest/api/browser-window");
-  expect(refused).toMatch(/^web_search "electron showInactive focus" sent nothing: /);
-  // The second search asked the home, read Exa Free off, and sent nothing.
-  expect(exa.bodies).toHaveLength(1);
+  await expect.poll(crewRequests, { timeout: 90_000 }).not.toHaveLength(0);
+  const opening = crewRequests()[0] ?? "";
+  expect(requestToolNames(opening)).not.toContain("web_search");
+  await expect
+    .poll(() => crewRequests().at(-1) ?? "", { timeout: 90_000 })
+    .toContain(WEB_SEARCH_NO_TOOL_REPORT);
 });

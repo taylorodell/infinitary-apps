@@ -10,7 +10,7 @@ import { WEB_SEARCH_MAX_SOURCES, type WebSource } from "../pi/codexSearch";
  * request only inside Secrets' broker (`searchKeys.ts`).
  */
 
-/** How many pages each service is asked for, as Exa Free is. */
+/** How many pages each service is asked for. */
 export const KEYED_SEARCH_RESULTS = 5;
 
 /** The longest excerpt and title kept of one page, in characters, and the longest address. */

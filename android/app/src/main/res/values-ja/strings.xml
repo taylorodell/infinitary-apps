@@ -7385,9 +7385,6 @@
     <string name="settingsWebSearchCodexUses">Codex のプラン、その利用枠に数えます</string>
     <string name="settingsWebSearchCodexWhere">検索語は OpenAI に送られます</string>
     <string name="settingsWebSearchExaKeyWhere">検索語は Exa に送られ、あなたのキーに請求されます</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">無料の公開検索、アカウント不要</string>
-    <string name="settingsWebSearchExaWhere">Exa が検索語を保存する場合があります</string>
     <string name="settingsWebSearchHeading">ウェブ検索</string>
     <string name="settingsWebSearchIntro">乗組員はブラウザを開く代わりにこれらで検索します。許可されていれば各自のプランの検索を使い、そうでなければ下の最初の許可されたソースを使います。</string>
     <string name="settingsWebSearchKeep">サービスを残す</string>

@@ -12,6 +12,23 @@ export const WEB_SEARCH_SERVICES = contractChange("web-search-services");
 const WEB_SEARCH_VIEWS = new Set(["inf:settings:web-search:get", "inf:settings:web-search:set"]);
 
 /**
+ * The current view reads a list answered by an older home without drawing a
+ * row that this contract removed. The old home may still write it, but the
+ * newer view never exposes its stale switch as a search choice.
+ */
+export function currentWebSearchView(channel: string, value: unknown): unknown {
+  if (!WEB_SEARCH_VIEWS.has(channel) || !value || typeof value !== "object") return value;
+  const view = value as { rows?: unknown; [key: string]: unknown };
+  if (!Array.isArray(view.rows)) return value;
+  return {
+    ...view,
+    rows: view.rows.filter(
+      (row) => !row || typeof row !== "object" || (row as { id?: unknown }).id !== "exa",
+    ),
+  };
+}
+
+/**
  * An answer as a view without the change reads it: the Web search list
  * without the added services' rows or what may be added.
  */

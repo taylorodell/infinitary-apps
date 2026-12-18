@@ -3,15 +3,14 @@ import { runCodexSearch } from "../pi/codexSearch";
 import { usageFromMessage } from "../pi/piEvents";
 import { LOCAL_MACHINE_ID, type SessionBinding, type SessionFactory } from "../session/session";
 import { runClaudeSearch } from "./claudeSearch";
-import { exaSearch } from "./exaSearch";
 import type { RowSearch, RowSearchOutcome, WebSearchCaller } from "./webSearchService";
 
 /**
- * The Web search list's rows as one computer sends them (docs/web-search.md):
- * Codex on a Codex plan account through part 2's search session, Claude on a
- * Claude plan account through a one-shot WebSearch session, and Exa Free over
- * HTTP. The home and a computer that runs work each give their own accounts
- * and models; a crewmate's own row runs on its own account and model.
+ * The Web search list's plan rows as one computer sends them
+ * (docs/web-search.md): Codex through part 2's search session and Claude
+ * through a one-shot WebSearch session. The home and a computer that runs
+ * work each give their own accounts and models; a crewmate's own row runs on
+ * its own account and model.
  */
 export type WebSearchRowsOptions = {
   sessions: Partial<Record<"pi" | "claude", SessionFactory>>;
@@ -19,9 +18,6 @@ export type WebSearchRowsOptions = {
   bind(caller: WebSearchCaller, row: WebSearchPlanRow): Promise<SessionBinding | undefined>;
   /** The model a plan row searches with where the caller does not own it. */
   modelOf(row: WebSearchPlanRow): { provider: string; id: string } | undefined;
-  /** Where Exa Free is asked (`exaFreeUrl`). */
-  exaUrl: string;
-  fetch?: typeof fetch;
 };
 
 // i18n-exempt: served to a crewmate model
@@ -29,7 +25,7 @@ const failed = (failure: string): RowSearchOutcome => ({ searched: false, source
 
 export function webSearchRows(
   options: WebSearchRowsOptions,
-): Partial<Record<"codex" | "claude" | "exa", RowSearch>> {
+): Partial<Record<"codex" | "claude", RowSearch>> {
   /** The bound account, or why the row cannot search; a bind's own words stay here. */
   const bound = async (
     caller: WebSearchCaller,
@@ -48,14 +44,7 @@ export function webSearchRows(
     caller.own === row && caller.model?.provider === WEB_SEARCH_PLAN_PROVIDERS[row]
       ? caller.model
       : options.modelOf(row);
-  const rows: Partial<Record<"codex" | "claude" | "exa", RowSearch>> = {
-    exa: (_caller, query, signal) =>
-      exaSearch(query, {
-        url: options.exaUrl,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
-        ...(signal ? { signal } : {}),
-      }),
-  };
+  const rows: Partial<Record<"codex" | "claude", RowSearch>> = {};
   const pi = options.sessions.pi;
   if (pi)
     rows.codex = async (caller, query, signal) => {

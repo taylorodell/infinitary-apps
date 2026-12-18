@@ -657,7 +657,6 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           homeChanges: () => link.state().homeChanges,
           ...(runNote.endedUnexpectedly ? { lastRunEndedUnexpectedly: true as const } : {}),
           belowUi: !separateMac(dataDir, options.interfaces),
-          // Read off an unpackaged app only, as Exa Free's address (`exaFreeUrl`).
           packaged,
         }),
       )

@@ -7629,9 +7629,6 @@
     <string name="settingsWebSearchCodexUses">Dein Codex-Tarif, zählt auf sein Kontingent</string>
     <string name="settingsWebSearchCodexWhere">Suchanfragen gehen an OpenAI</string>
     <string name="settingsWebSearchExaKeyWhere">Suchanfragen gehen an Exa, abgerechnet über deinen Schlüssel</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">Kostenlose öffentliche Suche, kein Konto</string>
-    <string name="settingsWebSearchExaWhere">Exa kann Suchanfragen speichern</string>
     <string name="settingsWebSearchHeading">Websuche</string>
     <string name="settingsWebSearchIntro">Crewmitglieder suchen hiermit, statt einen Browser zu öffnen. Jedes nutzt die Suche seines eigenen Tarifs, wenn sie erlaubt ist, sonst die erste erlaubte Quelle unten.</string>
     <string name="settingsWebSearchKeep">Dienst behalten</string>

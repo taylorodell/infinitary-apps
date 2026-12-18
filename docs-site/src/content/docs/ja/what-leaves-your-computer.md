@@ -5,7 +5,7 @@ source:
   "#your-work-goes-to-the-provider-you-chose":
     "d55dc74bf411fb34"
   "#web-searches-your-crew-makes":
-    "656d04118487165f"
+    "f3c9fbe3832515b5"
   "#pictures-your-crew-makes":
     "1927d8d00f5b0645"
   "#your-projects-go-where-they-live":
@@ -54,7 +54,6 @@ Claude の場合、Infinitary はインストール済みの Claude Code を、�
 
 乗組員がウェブを検索するとき、検索する語句が、設定 → **インテリジェンス** の **ウェブ検索** で許可したソースに送られます。そのソースが追加したサービスなら、あなたの API キーも一緒に送られます。
 Codex や Claude での検索は、プランを通じて OpenAI や Anthropic へ送られます。
-**Exa Free** での検索は Exa へ送られます。アカウントは不要で、送られるのは語句だけです。Exa はそれを保存する場合があります。
 追加したサービス（**Brave Search** または **Exa**）での検索は、渡した API キーとともにそのサービスへ送られ、そのキーに請求されます。
 ソースをオフにすると、そこへ検索が送られることはありません。
 [ウェブ検索](/ja/subscriptions-and-quota/#web-search)を参照してください。

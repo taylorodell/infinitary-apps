@@ -226,13 +226,13 @@ describe("a crewmate's actions, read from its kept session", () => {
     appendFileSync(
       path,
       jsonl([
-        piAnswer(2, "c1", webSearchAnswer("electron showInactive", pages, T0, "Exa Free").text),
+        piAnswer(2, "c1", webSearchAnswer("electron showInactive", pages, T0, "Brave Search").text),
         piCall(3, "web_search", { query: 'macOS "focus" stealing' }),
         piAnswer(4, "c3", webSearchAnswer('macOS "focus" stealing', pages, T0, "Codex").text),
       ]),
     );
     expect(reader.of(task("t7")).map((action) => action.text)).toEqual([
-      'Searched the web with Exa Free for "electron showInactive"',
+      'Searched the web with Brave Search for "electron showInactive"',
       'Searched the web with Codex for "macOS "focus" stealing"',
     ]);
 
@@ -282,7 +282,7 @@ describe("a crewmate's actions, read from its kept session", () => {
     ]);
   });
 
-  // INF-10079's approved plan, part 4: a service the person added names itself too, and Exa with their key is not read as Exa Free.
+  // INF-10079's approved plan, part 4: a service the person added names itself too, and keyed Exa keeps its own name.
   it("names an added search service that answered", () => {
     const { reader, write } = setup();
     const pages = {

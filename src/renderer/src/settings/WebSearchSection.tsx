@@ -49,11 +49,6 @@ const ROW_WORDS: Record<
     uses: () => m.settingsWebSearchKeyUses(),
     where: () => m.settingsWebSearchExaKeyWhere(),
   },
-  exa: {
-    name: () => m.settingsWebSearchExaName(),
-    uses: () => m.settingsWebSearchExaUses(),
-    where: () => m.settingsWebSearchExaWhere(),
-  },
 };
 
 /** What each service's add button says. */
@@ -73,9 +68,9 @@ const LIST = "[data-web-search-list]";
 /**
  * The Web search list (docs/web-search.md): the sources crewmates search
  * with instead of opening a browser, each with a switch. A plan row shows
- * only while its plan is connected here or on a computer that runs work; Exa
- * Free always shows, last. The list is read again whenever those accounts
- * change (`accountsKey` here, `thereKey` on the computers). Saves queue in
+ * only while its plan is connected here or on a computer that runs work. The
+ * list is read again whenever those accounts change (`accountsKey` here,
+ * `thereKey` on the computers). Saves queue in
  * order, so the switch stays enabled and keeps keyboard focus. A service the
  * person adds takes a key, kept in Secrets (docs/web-search.md, "Services you
  * add"); its Remove asks on its row.

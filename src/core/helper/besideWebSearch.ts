@@ -29,7 +29,7 @@ export type HomeSearchChoice = {
 };
 
 /** Every row off: what a search reads when the home cannot be asked, so it sends nothing. */
-const NOTHING_ON: WebSearchChoice = { codex: false, claude: false, exa: false };
+const NOTHING_ON: WebSearchChoice = { codex: false, claude: false };
 
 export type BesideWebSearchOptions = {
   sessions: Partial<Record<"pi" | "claude", SessionFactory>>;
@@ -39,7 +39,6 @@ export type BesideWebSearchOptions = {
   accounts: (providerId: string) => Promise<readonly { id: string; enabled: boolean }[]>;
   /** The Claude login with no account (`CLAUDE_LOGIN_HERE`), which no search runs on. */
   claudeLoginHere: string;
-  exaUrl: string;
   home: {
     choice: () => Promise<HomeSearchChoice>;
     book: (input: {
@@ -51,7 +50,6 @@ export type BesideWebSearchOptions = {
     service: (service: SearchService, query: string) => Promise<ServiceSearchOutcome>;
   };
   log: (line: string) => void;
-  fetch?: typeof fetch;
 };
 
 export function besideWebSearch(
@@ -114,8 +112,6 @@ export function besideWebSearch(
             return binding.accountId === options.claudeLoginHere ? undefined : binding;
           },
           modelOf: (row) => models[row],
-          exaUrl: options.exaUrl,
-          ...(options.fetch ? { fetch: options.fetch } : {}),
         }),
       },
       recordUsage: ({ taskId: _task, ...spent }) => {
@@ -148,7 +144,7 @@ type AskHome = (
  * its own provider's search as the home's spec asks (`providerSearch`).
  */
 export function conversationWebSearch(input: {
-  here: Pick<BesideWebSearchOptions, "accounts" | "claudeLoginHere" | "exaUrl"> | undefined;
+  here: Pick<BesideWebSearchOptions, "accounts" | "claudeLoginHere"> | undefined;
   sessions: BesideWebSearchOptions["sessions"];
   bind: BesideWebSearchOptions["bind"];
   ask: AskHome;

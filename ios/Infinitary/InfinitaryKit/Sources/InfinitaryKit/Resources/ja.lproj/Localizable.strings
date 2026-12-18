@@ -6650,9 +6650,6 @@
 "settingsWebSearchCodexUses" = "Codex のプラン、その利用枠に数えます";
 "settingsWebSearchCodexWhere" = "検索語は OpenAI に送られます";
 "settingsWebSearchExaKeyWhere" = "検索語は Exa に送られ、あなたのキーに請求されます";
-"settingsWebSearchExaName" = "Exa Free";
-"settingsWebSearchExaUses" = "無料の公開検索、アカウント不要";
-"settingsWebSearchExaWhere" = "Exa が検索語を保存する場合があります";
 "settingsWebSearchHeading" = "ウェブ検索";
 "settingsWebSearchIntro" = "乗組員はブラウザを開く代わりにこれらで検索します。許可されていれば各自のプランの検索を使い、そうでなければ下の最初の許可されたソースを使います。";
 "settingsWebSearchKeep" = "サービスを残す";

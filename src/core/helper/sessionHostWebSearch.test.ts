@@ -1,82 +1,52 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { placed, sessionHostHooks } from "../../../tests/helpers/sessionHostWorld";
 
 /**
- * The captain's answer on INF-10175's review (search-beside): on a computer
- * that runs work, a crewmate's `web_search` runs there, beside it, and asks
- * the home only which rows are on, just before each search; a query never
- * travels to the home, and a row that is off is never asked
- * (docs/web-search.md, "Where it runs"). Exa Free is a stand-in on this
- * computer answering as Exa's public search does.
+ * A routed search on a computer that runs work still reads the home's live
+ * choice before use. Added services are sent by the home because only the
+ * home keeps their keys (docs/web-search.md, "Where it runs").
  */
-
 sessionHostHooks();
 
-const stops: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const stop of stops.splice(0)) await stop();
-});
-
-async function exaStandIn() {
-  const bodies: string[] = [];
-  const server = createServer((request, response) => {
-    let body = "";
-    request.on("data", (chunk) => {
-      body += chunk;
-    });
-    request.on("end", () => {
-      bodies.push(body);
-      const result = {
-        content: [
-          {
-            type: "text",
-            text: "Title: BrowserWindow | Electron\nURL: https://www.electronjs.org/docs/latest/api/browser-window\nHighlights:\nShows the window but doesn't focus on it.\n",
-          },
-        ],
-      };
-      response.writeHead(200, { "Content-Type": "text/event-stream" });
-      response.end(
-        `event: message\ndata: ${JSON.stringify({ result, jsonrpc: "2.0", id: 1 })}\n\n`,
-      );
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  stops.push(() => new Promise((resolve) => server.close(() => resolve())));
-  const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}/mcp?tools=web_search_exa`, bodies };
-}
-
-async function searchThere(choice: Record<string, boolean>) {
-  const exa = await exaStandIn();
+async function searchThere(choice: Record<string, unknown>) {
   const at = await placed({
-    webSearch: { accounts: async () => [], claudeLoginHere: "claude", exaUrl: exa.url },
+    webSearch: { accounts: async () => [], claudeLoginHere: "claude" },
   });
   at.home.answer("inf:work:web-search-choice", { choice, models: {} });
+  at.home.answer("inf:work:web-search-service", {
+    searched: true,
+    sources: [
+      {
+        title: "BrowserWindow | Electron",
+        url: "https://www.electronjs.org/docs/latest/api/browser-window",
+        excerpt: "",
+      },
+    ],
+  });
   at.spec.tools = [...at.spec.tools, "web_search"];
   await at.open();
   const tool = at.opened[0]?.tools?.find((served) => served.name === "web_search");
   expect(tool).toBeDefined();
   const output = await tool?.run({ query: "electron showInactive" });
   const text = typeof output === "string" ? output : (output as { text: string }).text;
-  return { text, exa, asked: at.home.effects.map((effect) => effect.channel) };
+  return { text, asked: at.home.effects.map((effect) => effect.channel) };
 }
 
 describe("a crewmate's web search on a computer that runs work", () => {
-  it("runs there and asks the home only the list", async () => {
-    const { text, exa, asked } = await searchThere({});
-    expect(text).toMatch(/^web_search "electron showInactive" with Exa Free: 1 page\./);
-    expect(exa.bodies).toHaveLength(1);
-    expect(JSON.parse(exa.bodies[0] ?? "{}").params.arguments.query).toBe("electron showInactive");
-    // Once before the search and once before Exa Free, the one row this computer can ask.
+  it("asks the home to search with an added service while its row is on", async () => {
+    const { text, asked } = await searchThere({ added: ["brave"] });
+    expect(text).toMatch(/^web_search "electron showInactive" with Brave Search: 1 page\./);
     const searchAsks = asked.filter((channel) => channel.startsWith("inf:work:web-search"));
-    expect(searchAsks).toEqual(["inf:work:web-search-choice", "inf:work:web-search-choice"]);
+    expect(searchAsks).toEqual([
+      "inf:work:web-search-choice",
+      "inf:work:web-search-choice",
+      "inf:work:web-search-service",
+    ]);
   });
 
-  it("sends nothing when the home has the row off", async () => {
-    const { text, exa } = await searchThere({ exa: false });
+  it("sends nothing when the home has every row off", async () => {
+    const { text, asked } = await searchThere({ codex: false, claude: false });
     expect(text).toMatch(/^web_search "electron showInactive" sent nothing/);
-    expect(exa.bodies).toEqual([]);
+    expect(asked).not.toContain("inf:work:web-search-service");
   });
 });

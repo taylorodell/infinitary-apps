@@ -9,8 +9,8 @@ import {
 
 /**
  * The search services a person adds to the list with a key of their own
- * (INF-10079's approved plan, part 4): Brave Search, and Exa under the
- * person's own key, apart from Exa Free. Each is added at most once.
+ * (INF-10079's approved plan, part 4): Brave Search and Exa. Each is added at
+ * most once.
  */
 export const SEARCH_SERVICES = ["brave", "exa-key"] as const;
 export type SearchService = (typeof SEARCH_SERVICES)[number];
@@ -21,10 +21,9 @@ export const searchServiceSchema = z.enum(SEARCH_SERVICES);
  * parts 3 and 4; docs/web-search.md): the places a crewmate's web search may
  * go. Codex and Claude are the person's own plans and show while an account
  * of theirs is connected; the services the person added follow, in the order
- * added; Exa Free, Exa's public search with no account, always shows and
- * comes last. `listedRows` gives one choice's order.
+ * added. `listedRows` gives one choice's order.
  */
-export const WEB_SEARCH_ROWS = ["codex", "claude", ...SEARCH_SERVICES, "exa"] as const;
+export const WEB_SEARCH_ROWS = ["codex", "claude", ...SEARCH_SERVICES] as const;
 export type WebSearchRow = (typeof WEB_SEARCH_ROWS)[number];
 
 /** Each row's name in the answers a crewmate reads and the lines that show its search. */
@@ -34,7 +33,6 @@ export const WEB_SEARCH_SOURCE_NAMES: Record<WebSearchRow, string> = {
   claude: "Claude",
   brave: "Brave Search",
   "exa-key": "Exa",
-  exa: "Exa Free",
 };
 
 export const webSearchRowSchema = z.enum(WEB_SEARCH_ROWS);
@@ -52,11 +50,9 @@ export type WebSearchPlanRow = keyof typeof WEB_SEARCH_PLAN_PROVIDERS;
 
 /**
  * The choice: each row's switch, a row never switched absent, and the
- * services added, in the order added. An absent switch is allowed:
- * connected plans start allowed, an added service starts allowed, and Exa
- * Free starts allowed (the captain's `exa_default` answer on the plan),
- * since it answers only when nothing above it can. A service's key is never
- * part of it: `SettingsStore` keeps only its Secrets reference, beside it.
+ * services added, in the order added. An absent switch is allowed: connected
+ * plans and added services start allowed. A service's key is never part of
+ * it: `SettingsStore` keeps only its Secrets reference, beside it.
  */
 export const webSearchChoiceSchema = z
   .object({
@@ -64,16 +60,15 @@ export const webSearchChoiceSchema = z
     claude: z.boolean(),
     brave: z.boolean(),
     "exa-key": z.boolean(),
-    exa: z.boolean(),
     added: z.array(searchServiceSchema),
   })
   .partial();
 export type WebSearchChoice = z.infer<typeof webSearchChoiceSchema>;
 
-/** The rows of a choice in list order: plans, the services added in the order added, Exa Free. */
+/** The rows of a choice in list order: plans, then services in the order added. */
 export function listedRows(choice: WebSearchChoice): WebSearchRow[] {
   const added = [...new Set(choice.added ?? [])];
-  return ["codex", "claude", ...added, "exa"];
+  return ["codex", "claude", ...added];
 }
 
 /** Whether a row's switch is on under a choice. */
@@ -100,9 +95,9 @@ export const webSearchViewSchema = z.object({
 export type WebSearchView = z.infer<typeof webSearchViewSchema>;
 
 /**
- * The list shown: a plan row only while connected, each added service, Exa
- * Free always, last. `refused` names the services whose key was refused;
- * `canKeep` is whether this home can keep a key in Secrets.
+ * The list shown: a plan row only while connected and each added service.
+ * `refused` names the services whose key was refused; `canKeep` is whether
+ * this home can keep a key in Secrets.
  */
 export function webSearchView(
   choice: WebSearchChoice,
@@ -112,9 +107,7 @@ export function webSearchView(
     canKeep: false,
   },
 ): WebSearchView {
-  const rows = listedRows(choice).filter(
-    (row) => row === "exa" || isSearchService(row) || connected(row),
-  );
+  const rows = listedRows(choice).filter((row) => isSearchService(row) || connected(row));
   return {
     rows: rows.map((id) => ({
       id,
@@ -181,11 +174,11 @@ export function ownSearchRow(
  */
 export function searchOrder(
   choice: WebSearchChoice,
-  serves: (row: Exclude<WebSearchRow, "exa">) => boolean,
+  serves: (row: WebSearchRow) => boolean,
   own?: WebSearchPlanRow,
 ): WebSearchRow[] {
   const listed = listedRows(choice).filter(
-    (row) => row !== own && rowAllowed(choice, row) && (row === "exa" || serves(row)),
+    (row) => row !== own && rowAllowed(choice, row) && serves(row),
   );
   return own && rowAllowed(choice, own) ? [own, ...listed] : listed;
 }
@@ -209,7 +202,7 @@ export const ROUTED_SEARCH: CrewSearch = { tool: "web_search" }; // i18n-exempt:
 
 export function servedWebSearch(
   choice: WebSearchChoice,
-  serves: (row: Exclude<WebSearchRow, "exa">) => boolean,
+  serves: (row: WebSearchRow) => boolean,
   providerId: string | undefined,
   backend: BackendId,
 ): ServedWebSearch {

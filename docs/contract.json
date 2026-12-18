@@ -2,10 +2,10 @@
   "title": "Infinitary client contract",
   "generated": "Generated from src/shared/ipc.ts, src/shared/work.ts and src/shared/connection.ts by scripts/generate-contract.ts. Do not edit; run pnpm generate:contract.",
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
-  "protocolVersion": "16.0.0",
+  "protocolVersion": "17.0.0",
   "versionRule": {
     "majorsBehind": 0,
-    "viewFloor": 15,
+    "viewFloor": 17,
     "minor": "Additive: a new request, a new push, a new optional field or a new capability. Nothing a client already sends or reads changes meaning.",
     "major": "Anything a client written against an older version could not survive: a request, push or field removed or renamed, a field made required, or a meaning changed.",
     "window": "A home answers every request of a computer that runs work only on its own major or one of the majorsBehind before it. A view (hello as view) changes things from the home's viewFloor up to the home's major, and on an older home when the viewFloor its own hello says reaches that home's major. A computer viewing whose hello says no viewFloor is answered as work is; a phone (system ios or android) that says none is measured against the home's viewFloor. A client outside its window is answered its reads (effect read) and sent every push, and each change (effect change) is refused until the older side is updated. The welcome's access says which the client got.",
@@ -120730,8 +120730,7 @@
                     "codex",
                     "claude",
                     "brave",
-                    "exa-key",
-                    "exa"
+                    "exa-key"
                   ]
                 },
                 "allowed": {
@@ -120776,8 +120775,7 @@
               "codex",
               "claude",
               "brave",
-              "exa-key",
-              "exa"
+              "exa-key"
             ]
           },
           {
@@ -120802,8 +120800,7 @@
                     "codex",
                     "claude",
                     "brave",
-                    "exa-key",
-                    "exa"
+                    "exa-key"
                   ]
                 },
                 "allowed": {
@@ -120972,8 +120969,7 @@
                             "codex",
                             "claude",
                             "brave",
-                            "exa-key",
-                            "exa"
+                            "exa-key"
                           ]
                         },
                         "allowed": {
@@ -121067,8 +121063,7 @@
                     "codex",
                     "claude",
                     "brave",
-                    "exa-key",
-                    "exa"
+                    "exa-key"
                   ]
                 },
                 "allowed": {
@@ -148123,9 +148118,6 @@
                 "type": "boolean"
               },
               "exa-key": {
-                "type": "boolean"
-              },
-              "exa": {
                 "type": "boolean"
               },
               "added": {

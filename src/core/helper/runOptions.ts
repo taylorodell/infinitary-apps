@@ -212,7 +212,7 @@ export type StartHelperOptions = {
     homeChanges?: () => readonly string[] | null;
     /** Whether its crewmates' builds and tests stay below the UI: on the home's own Mac (`separateMac`). */
     belowUi: boolean;
-    /** Whether it runs from a packaged app: an unpackaged one may name its own Exa Free. */
+    /** Whether it runs from a packaged app: unpackaged runs may keep development stand-ins. */
     packaged?: boolean;
   }) => Promise<Conversations>;
   /**

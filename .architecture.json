@@ -145,10 +145,6 @@
       "about": "The HTTPS address an organization's administrator serves its signed policy from"
     },
     {
-      "name": "Exa Free",
-      "about": "Exa's free public web search, which needs no account"
-    },
-    {
       "name": "search services you add",
       "about": "Brave Search and Exa, reached with the person's own API key once they add them to Web search"
     }
@@ -368,11 +364,6 @@
       "from": "core",
       "to": "policy addresses",
       "why": "reads the signed policy an administrator's policy names, with no cookie or identity"
-    },
-    {
-      "from": "core",
-      "to": "Exa Free",
-      "why": "sends a crewmate's search query while Exa Free is allowed"
     },
     {
       "from": "core",

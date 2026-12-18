@@ -9,6 +9,7 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import type { LaunchedApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
+import { heroShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { isTaskRequest, sinceLastUser } from "./providerRequest";
 import { readSavedData } from "./savedData";
@@ -26,10 +27,10 @@ import { focusOn, pressKey, pressWindowKey, runFromSearch, typeInto } from "./wi
  * add"): under the Web search list the person adds Brave Search and Exa with
  * their own API key, by keyboard, each key in a hidden field and kept in
  * Secrets, never in a file of the data folder. Each service becomes a row
- * after the plans and before Exa Free; a crewmate's search tries them in that
+ * after the plans; a crewmate's search tries them in that
  * order, each with its own key in its own header, a refused key and a limit
  * pass the search on, and the refused key says so on its row. Remove asks on
- * its row and forgets the key. The services and Exa Free are local stand-ins
+ * its row and forgets the key. The services are local stand-ins
  * answering in each API's documented shapes; Secrets is the harness's
  * disposable custody.
  */
@@ -91,22 +92,6 @@ const EXA_PAGES = {
     ],
   }),
 };
-const EXA_FREE_PAGES = {
-  status: 200,
-  type: "text/event-stream",
-  body: `event: message\ndata: ${JSON.stringify({
-    result: {
-      content: [
-        {
-          type: "text",
-          text: `Title: BrowserWindow | Electron\nURL: ${ELECTRON}\nHighlights:\nShows the window.\n`,
-        },
-      ],
-    },
-    jsonrpc: "2.0",
-    id: 1,
-  })}\n\n`,
-};
 
 async function openIntelligence(app: LaunchedApp): Promise<Locator> {
   await pressWindowKey(app.app, ",", ["meta"]);
@@ -157,7 +142,6 @@ test("the person adds Brave Search and Exa with their keys by keyboard, a crewma
   test.setTimeout(4 * 60_000);
   const brave = await standIn([BRAVE_REFUSED], "/res/v1/web/search");
   const exa = await standIn([EXA_LIMITED, EXA_PAGES], "/search");
-  const exaFree = await standIn([EXA_FREE_PAGES], "/mcp?tools=web_search_exa");
   const userDataDir = scratchDir("infinitary-web-search-services-");
   launched = await launchSecrets({
     userDataDir,
@@ -165,7 +149,6 @@ test("the person adds Brave Search and Exa with their keys by keyboard, a crewma
     env: {
       INFINITARY_BRAVE_SEARCH_URL: brave.url,
       INFINITARY_EXA_SEARCH_URL: exa.url,
-      INFINITARY_EXA_URL: exaFree.url,
     },
   });
   const app = launched;
@@ -185,14 +168,15 @@ test("the person adds Brave Search and Exa with their keys by keyboard, a crewma
     await expect(app.page.locator("[data-intelligence-block='web-search']")).toBeVisible();
   });
 
-  await test.step("both services are added by keys, after the plans and before Exa Free", async () => {
+  await test.step("both services are added by keys, after the plans", async () => {
     await addByKeys(list, "brave", "Brave Search", BRAVE_KEY);
     await addByKeys(list, "exa-key", "Exa", EXA_KEY);
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("Brave Search");
     await expect(rows.nth(0)).toContainText(m.settingsWebSearchBraveWhere());
     await expect(rows.nth(1)).toContainText(m.settingsWebSearchExaKeyWhere());
-    await expect(rows.nth(2)).toContainText(m.settingsWebSearchExaName());
+    if (process.env.INFINITARY_WEB_SEARCH_HERO)
+      await heroShot(app.app, app.page, { region: list, name: "web-search-services" });
     // Each service is added once: nothing is left to add.
     await expect(list.locator("[data-web-search-add]")).toHaveCount(0);
     expect(readSavedData(userDataDir, (db) => new SettingsStore(db).getWebSearch())).toEqual({
@@ -204,7 +188,7 @@ test("the person adds Brave Search and Exa with their keys by keyboard, a crewma
   });
 
   const title = `Electron ${WEB_SEARCH_CREW_MARKER}`;
-  await test.step("a crewmate's search tries Brave Search, then Exa, then Exa Free, each with its own key", async () => {
+  await test.step("a crewmate's search tries Brave Search and Exa, each with its own key", async () => {
     await commission(app.page, title);
     const answered = () => {
       const last = (app.mockProvider?.requestBodies() ?? [])
@@ -214,8 +198,8 @@ test("the person adds Brave Search and Exa with their keys by keyboard, a crewma
     };
     await expect.poll(() => answered().length, { timeout: 60_000 }).toBeGreaterThan(1);
     const [first, second] = answered();
-    // Brave refused its key and Exa was limited, so Exa Free answered the first.
-    expect(first).toMatch(/^web_search "electron showInactive" with Exa Free: 1 page\./);
+    expect(first).toContain("Brave Search refused the key in Settings");
+    expect(first).toContain("Exa is limited for now");
     // The second found its page with Exa, after Brave Search refused again.
     expect(second).toMatch(/^web_search "electron showInactive focus" with Exa: 1 page\./);
     expect(second).toContain(ELECTRON);
@@ -228,8 +212,6 @@ test("the person adds Brave Search and Exa with their keys by keyboard, a crewma
     ).toEqual(WEB_SEARCH_QUERIES);
     expect(exa.seen.map((each) => each.headers["x-api-key"])).toEqual([EXA_KEY, EXA_KEY]);
     expect(exa.seen.map((each) => JSON.parse(each.body).query)).toEqual(WEB_SEARCH_QUERIES);
-    expect(exaFree.seen).toHaveLength(1);
-    expect(exaFree.seen[0]?.headers["x-api-key"]).toBeUndefined();
   });
 
   await test.step("the refused key says so on its row", async () => {

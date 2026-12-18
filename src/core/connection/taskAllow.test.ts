@@ -71,12 +71,10 @@ it("recognizes task-wide Allow by major or the older advertised name", () => {
 });
 
 // INF-4104 piece 2, the captain's ruling on its review: an older desktop
-// reads a host effect's operation strictly, so the home leaves the Keep
-// going on credits button off every card it sends a view on major 15 that
-// does not list the change, in pushes and in the list and show answers; a
-// desktop on major 16, one on major 15 listing it and the phone, which reads
-// the operation as text, get it. A desktop on major 15 says its floor in its
-// hello, so it still changes things on a home one major on.
+// reads a host effect's operation strictly. Its read-only view still gets the
+// projection in pushes and lists, while a same-major view gets the button in
+// show answers too. Major 17's break keeps a major-15 view from using show to
+// mutate the home, even when it lists the historical change.
 it("sends the Keep going on credits button only to views that read it", async () => {
   const card = cardSchema.parse({
     ...firstmatePauseCard("card-firstmate-paused", {
@@ -111,10 +109,11 @@ it("sends the Keep going on credits button only to views that read it", async ()
   const ids = (value: unknown) =>
     (value as { actions: { id: string }[] }).actions.map((action) => action.id);
   const without = ["recheck-allowance", "open-settings"];
+  const readOnly = `only reads from a home on ${PROTOCOL_VERSION} until it is updated`;
   expect(ids((await old.invoke("inf:cards:list", []))[0])).toEqual(without);
-  expect(ids(await old.invoke("inf:cards:show", [card.id]))).toEqual(without);
+  await expect(old.invoke("inf:cards:show", [card.id])).rejects.toThrow(readOnly);
   expect((await named.invoke("inf:cards:list", []))[0]).toEqual(card);
-  expect(await named.invoke("inf:cards:show", [card.id])).toEqual(card);
+  await expect(named.invoke("inf:cards:show", [card.id])).rejects.toThrow(readOnly);
   expect((await current.invoke("inf:cards:list", []))[0]).toEqual(card);
   expect(await current.invoke("inf:cards:show", [card.id])).toEqual(card);
   expect((await phone.invoke("inf:cards:list", []))[0]).toEqual(card);

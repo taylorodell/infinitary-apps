@@ -6650,9 +6650,6 @@
 "settingsWebSearchCodexUses" = "你的 Codex 套餐，计入其额度";
 "settingsWebSearchCodexWhere" = "搜索词发送给 OpenAI";
 "settingsWebSearchExaKeyWhere" = "搜索词发送给 Exa，按你的密钥计费";
-"settingsWebSearchExaName" = "Exa Free";
-"settingsWebSearchExaUses" = "免费公开搜索，无需账户";
-"settingsWebSearchExaWhere" = "Exa 可能保留搜索词";
 "settingsWebSearchHeading" = "网页搜索";
 "settingsWebSearchIntro" = "船员用这些来源搜索，而不是打开浏览器。允许时，每位船员使用自己套餐的搜索，否则使用下面第一个允许的来源。";
 "settingsWebSearchKeep" = "保留服务";

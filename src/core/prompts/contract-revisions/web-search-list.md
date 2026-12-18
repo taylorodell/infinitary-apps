@@ -1,7 +1,7 @@
 # Web search list
 
 An outside request reported a crewmate with no search tool that opened its task's browser to search the web, met a search engine's check for people, and stalled.
-The captain approved INF-10079's plan, whose third part this is: a Web search list in Settings > Intelligence names the sources crewmates may search with (Codex and Claude while connected, and Exa Free, a free public search with no account, always last), each with a switch, and the captain named the last row Exa Free.
+The Web search list in Settings > Intelligence names the connected Codex and Claude plan sources and the keyed services the person adds, each with a switch.
 
 A crewmate session now gets the app's routed `web_search` tool (`WEB_SEARCH_TOOL`, `src/core/pi/webSearchTool.ts`) whenever a source it may reach is on when the session opens, unless it keeps its own provider's search: a Claude crewmate keeps its client's WebSearch while the Claude row is on, and an Antigravity crewmate keeps its own search.
 Each call reads the list at the call and asks the crewmate's own provider's row first when it is on, otherwise the first row on; a row that is off is never asked.

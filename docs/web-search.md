@@ -11,12 +11,10 @@ The Web search list in Settings > Intelligence, after Models, names the sources 
   Shown only while a Claude account is connected and on, here or on a computer that runs work.
 - **Brave Search** and **Exa**: a search service the person added with their own API key ("Services you add"); queries go to that service, billed to the key.
   Shown once added, after the plans, in the order added.
-- **Exa Free**: Exa's free public search, with no account; Exa may keep queries.
-  Always shown, always last.
 
-Every row starts allowed, Exa Free and an added service included.
+Every row starts allowed, including an added service.
 `SettingsStore` is the one writer of the choice (`getWebSearch`, `setWebSearchRow`), which keeps only the rows turned off or on by the person; a row never switched is on.
-The plan rows' and Exa Free's switches are under the key `web-search`, and the services added, each with its switch, under `web-search-services`, since a build without added services rewrites `web-search` whole; a service a newer build added is kept there with its key, and this build leaves it out of the list.
+The plan rows' switches are under the key `web-search`, and the services added, each with its switch, under `web-search-services`, since a build without added services rewrites `web-search` whole; a service a newer build added is kept there with its key, and this build leaves it out of the list.
 The renderer reads and writes it through `inf:settings:web-search:get` and `inf:settings:web-search:set`, and adds and removes a service through `inf:settings:web-search:add` and `inf:settings:web-search:remove` (`src/shared/channels/settings.ts`), and the list is drawn by `WebSearchSection.tsx`, read again whenever the accounts here or on a computer that runs work change.
 A plan row shows for an account only a computer that runs work holds, since a crewmate there searches with it ("Where it runs"), so its switch is always reachable (`webSearchSettingsView`, `src/core/settingsChannels.ts`).
 Each row is a Settings row with a switch, so Tab reaches every switch and Space turns it on or off.
@@ -41,7 +39,7 @@ What a crewmate session is served is read when it opens (`servedWebSearch`, `cre
 - Every other crewmate is served the app's `web_search` while any row it may reach is on.
 - With every row off or unreachable, a crewmate has no search tool and reads the no-search-tool line (`crewmateSearchLine`, `src/core/pi/piResources.ts`).
 
-The app's `web_search` (`WEB_SEARCH_TOOL`, `src/core/pi/webSearchTool.ts`) takes one query and answers up to ten pages between reader-data marks, each with its title, address and excerpt, naming the source that answered (`web_search "<query>" with Exa Free: 3 pages.`).
+The app's `web_search` (`WEB_SEARCH_TOOL`, `src/core/pi/webSearchTool.ts`) takes one query and answers up to ten pages between reader-data marks, each with its title, address and excerpt, naming the source that answered (`web_search "<query>" with Brave Search: 3 pages.`).
 A source's own words on an error never reach the crewmate: the answer names the source and a fixed reason.
 When no row finds anything it says which rows were limited or failed and that the crewmate should try again later or use addresses it knows, never a browser; with every row off it says it sent nothing.
 
@@ -52,13 +50,9 @@ The rows are one module for every computer (`webSearchRows`, `src/core/search/we
 - **Codex** runs part 2's search session (`runCodexSearch`, `src/core/pi/codexSearch.ts`) on a Codex account of the computer it runs on ("Where it runs"): the crewmate's own when it is a Codex crewmate, otherwise the one that computer picks, on the cheapest Codex model work may use.
 - **Claude** runs a one-shot Claude client session whose only tool is WebSearch and whose only user words are the query (`runClaudeSearch`, `src/core/search/claudeSearch.ts`), on a Claude account of the computer it runs on, from the root folder of the drive so no path of a working copy leaves with it.
   The pages are read off WebSearch's own output, never from the model's words.
-- **Exa Free** sends the query alone, as a POST to `https://mcp.exa.ai/mcp?tools=web_search_exa` with no key, header or cookie of the person's (`exaSearch`, `src/core/search/exaSearch.ts`), asking for five pages.
-  A rate-limited answer (HTTP 429, or Exa's `ai.exa/rateLimited` mark) reads as limited for now.
-  An unpackaged run may name a stand-in on this computer in `INFINITARY_EXA_URL` (`exaFreeUrl`); the hermetic journeys point it at a closed port unless a spec serves its own.
-
 - **Brave Search** and **Exa** with the person's key send the query with the key ("Services you add").
 
-A search's activity line names its source once the answer comes back: `Searched the web with Exa Free for "<query>"` (`CrewActions`, `src/core/tasks/crewActions.ts`), and a Claude crewmate's own WebSearch reads `Searched the web with Claude for "<query>"` once Claude answers it; a WebSearch the switch refused keeps `Searched the web for "<query>"`, since nothing was sent.
+A search's activity line names its source once the answer comes back: `Searched the web with Brave Search for "<query>"` (`CrewActions`, `src/core/tasks/crewActions.ts`), and a Claude crewmate's own WebSearch reads `Searched the web with Claude for "<query>"` once Claude answers it; a WebSearch the switch refused keeps `Searched the web for "<query>"`, since nothing was sent.
 
 A plan row's search is counted on the account it ran on, under the task that asked (`recordUsage`, `docs/usage.md`).
 
@@ -83,7 +77,7 @@ A home answers that ask, and a computer lists the added services among its rows,
 Under the list, Add search service offers each service not yet added: Brave Search, and Exa with the person's own key.
 Pressing one opens a form on the list with one hidden field for its API key, which has no reveal button, and Add and Cancel; Escape cancels and returns the keyboard to the service's add button.
 Add keeps the key in Secrets as a hidden entry of the `web-search` consumer (`searchKeys`, `src/core/search/searchKeys.ts`), a key the app keeps for its own service (`docs/secrets.md`, "App services"), and saves only that entry's reference with the service in `web-search-services`; the key is never in a settings file and never comes back to the window.
-The service becomes a row after the others it was added after, before Exa Free, with its own switch, starting on.
+The service becomes a row after the others it was added after, with its own switch, starting on.
 Adding the same service again replaces its key and forgets the old one.
 A home that keeps no Secrets offers no service to add.
 

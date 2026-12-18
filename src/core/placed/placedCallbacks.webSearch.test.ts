@@ -70,9 +70,9 @@ describe("the home's answers to a search run on a computer that runs work", () =
       choice: {},
       models: { codex: MINI },
     });
-    choice.exa = false;
+    choice.codex = false;
     expect(await ask("inf:work:web-search-choice", {})).toEqual({
-      choice: { exa: false },
+      choice: { codex: false },
       models: { codex: MINI },
     });
   });
@@ -102,7 +102,7 @@ describe("the home's answers to a search run on a computer that runs work", () =
     const reach = { host: () => undefined } as unknown as CallbackReach;
     expect(
       await answerCall(reach, placed, "inf:work:web-search-choice", { callId: "call-2" }),
-    ).toEqual({ choice: { codex: false, claude: false, exa: false }, models: {} });
+    ).toEqual({ choice: { codex: false, claude: false }, models: {} });
   });
 
   // INF-10079's approved plan, part 4: only the home keeps an added service's key, so it sends that search.

@@ -14,6 +14,7 @@ import {
   EVERY_VIEW_ASKS,
   PANELS_IN_EVERY_WINDOW,
 } from "@core/connection/viewHello";
+import { currentWebSearchView } from "@core/connection/webSearchServicesCompatibility";
 import { computerName } from "@core/devices/computerName";
 import { dialHome } from "@core/devices/dial";
 import { HomeLink, type HomeLinkOptions, type HomeLinkState } from "@core/devices/homeLink";
@@ -1148,7 +1149,7 @@ export class ViewBackend {
         };
         if (copied) this.pairedCopyView = answer as SecretsView;
       }
-      return namedHere(channel, answer, name) as InvokeResponse<C>;
+      return namedHere(channel, currentWebSearchView(channel, answer), name) as InvokeResponse<C>;
     } catch (caught) {
       throw namedHereError(caught, name);
     }

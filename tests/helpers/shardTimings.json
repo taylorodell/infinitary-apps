@@ -1093,7 +1093,6 @@
   "src/core/runbooks/readerOffers.test.ts": 0.1,
   "src/core/runbooks/runbooks.scanReads.test.ts": 8.3,
   "src/core/runbooks/runbooks.test.ts": 55,
-  "src/core/search/exaSearch.test.ts": 0.1,
   "src/core/search/homeWebSearch.test.ts": 0.1,
   "src/core/search/keyedSearch.test.ts": 0.1,
   "src/core/search/searchKeys.test.ts": 13.2,

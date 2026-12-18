@@ -6650,9 +6650,6 @@
 "settingsWebSearchCodexUses" = "Dein Codex-Tarif, zählt auf sein Kontingent";
 "settingsWebSearchCodexWhere" = "Suchanfragen gehen an OpenAI";
 "settingsWebSearchExaKeyWhere" = "Suchanfragen gehen an Exa, abgerechnet über deinen Schlüssel";
-"settingsWebSearchExaName" = "Exa Free";
-"settingsWebSearchExaUses" = "Kostenlose öffentliche Suche, kein Konto";
-"settingsWebSearchExaWhere" = "Exa kann Suchanfragen speichern";
 "settingsWebSearchHeading" = "Websuche";
 "settingsWebSearchIntro" = "Crewmitglieder suchen hiermit, statt einen Browser zu öffnen. Jedes nutzt die Suche seines eigenen Tarifs, wenn sie erlaubt ist, sonst die erste erlaubte Quelle unten.";
 "settingsWebSearchKeep" = "Dienst behalten";

@@ -230,7 +230,7 @@ function* sessionLines(text: string, held: Followed): Generator<SessionAssistant
  * The routed `web_search`'s answer opens by naming the row that answered,
  * `web_search "<query>" with <source>` (`WebSearchService`); read off the
  * answer's first words, never the pages under them, it names that search's
- * action: `Searched the web with Exa Free for "<query>"`.
+ * action: `Searched the web with Brave Search for "<query>"`.
  */
 const ROUTED_ANSWER = new RegExp(
   // i18n-exempt: a pattern over the routed tool's answer, which is served to a model in English

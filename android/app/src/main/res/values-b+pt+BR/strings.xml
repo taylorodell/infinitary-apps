@@ -7873,9 +7873,6 @@
     <string name="settingsWebSearchCodexUses">Seu plano do Codex, conta na franquia dele</string>
     <string name="settingsWebSearchCodexWhere">As pesquisas vão para a OpenAI</string>
     <string name="settingsWebSearchExaKeyWhere">As pesquisas vão para a Exa, cobradas na sua chave</string>
-    <string name="settingsWebSearchExaName">Exa Free</string>
-    <string name="settingsWebSearchExaUses">Pesquisa pública gratuita, sem conta</string>
-    <string name="settingsWebSearchExaWhere">A Exa pode guardar as pesquisas</string>
     <string name="settingsWebSearchHeading">Pesquisa na web</string>
     <string name="settingsWebSearchIntro">Os tripulantes pesquisam com estas fontes em vez de abrir um navegador. Cada um usa a pesquisa do próprio plano quando permitida; caso contrário, a primeira fonte permitida abaixo.</string>
     <string name="settingsWebSearchKeep">Manter serviço</string>

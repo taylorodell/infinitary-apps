@@ -47,14 +47,14 @@ function view(home: AccountView[], there: AccountView[] | null) {
 
 describe("the Web search list's plan rows", () => {
   it("shows a plan row for an account only a computer that runs work holds", () => {
-    expect(view([], [account("acct-codex", "openai-codex")])).toEqual(["codex", "exa"]);
+    expect(view([], [account("acct-codex", "openai-codex")])).toEqual(["codex"]);
     expect(
       view([account("acct-claude", "anthropic-claude")], [account("acct-codex", "openai-codex")]),
-    ).toEqual(["codex", "claude", "exa"]);
+    ).toEqual(["codex", "claude"]);
   });
 
   it("leaves out a plan whose only account there is paused, or a computer that said nothing", () => {
-    expect(view([], [account("acct-codex", "openai-codex", false)])).toEqual(["exa"]);
-    expect(view([], null)).toEqual(["exa"]);
+    expect(view([], [account("acct-codex", "openai-codex", false)])).toEqual([]);
+    expect(view([], null)).toEqual([]);
   });
 });

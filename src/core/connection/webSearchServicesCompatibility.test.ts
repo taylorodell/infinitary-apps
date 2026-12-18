@@ -6,6 +6,7 @@ import { connectClient } from "../../../tests/helpers/connectionClient";
 import { home } from "../../../tests/helpers/connectionHome";
 import { integrationKeys } from "../../../tests/helpers/integrationKeys";
 import type { CoreDispatch } from "../dispatcher";
+import { currentWebSearchView } from "./webSearchServicesCompatibility";
 
 // Search services a person adds with their own key (`web-search-services.md`):
 // a view from before the change reads a Secrets entry's consumer and the Web
@@ -17,7 +18,7 @@ const olderSecrets = z.looseObject({
   entries: z.array(z.looseObject({ consumer: z.enum(["usage-report"]).optional() })),
 });
 const olderWebSearch = z.strictObject({
-  rows: z.array(z.strictObject({ id: z.enum(["codex", "claude", "exa"]), allowed: z.boolean() })),
+  rows: z.array(z.strictObject({ id: z.enum(["codex", "claude"]), allowed: z.boolean() })),
 });
 
 async function setup() {
@@ -33,7 +34,7 @@ async function setup() {
     consumer: "usage-report",
   });
   const view = await secrets.keys.view();
-  const list = webSearchView({ added: ["brave"], exa: false }, (row) => row === "codex", {
+  const list = webSearchView({ added: ["brave"] }, (row) => row === "codex", {
     refused: () => true,
     canKeep: true,
   });
@@ -46,6 +47,36 @@ async function setup() {
   });
   return { grant: await at.join(), search, report, list };
 }
+
+it("does not draw a retired row an Exa-era home still answers", () => {
+  const oldHome = {
+    rows: [
+      { id: "codex", allowed: true },
+      { id: "exa", allowed: true },
+      { id: "exa-key", allowed: true },
+      { id: "claude", allowed: false },
+    ],
+  };
+  expect(currentWebSearchView("inf:settings:web-search:get", oldHome)).toEqual({
+    rows: [
+      { id: "codex", allowed: true },
+      { id: "exa-key", allowed: true },
+      { id: "claude", allowed: false },
+    ],
+  });
+});
+
+it("does not let an Exa-era helper take search work on the new protocol major", async () => {
+  const at = await home({ dispatch: (async () => ({ choice: {}, models: {} })) as CoreDispatch });
+  const helper = await connectClient(await at.join("work", "Old helper"), {
+    protocolVersion: "16.0.0",
+  });
+  expect(helper.welcome).toMatchObject({ access: "read", takesWork: false });
+  await expect(
+    helper.invoke("inf:work:web-search-choice", [{ task: "task-1", callId: "call-1" }]),
+  ).rejects.toThrow("takes no work");
+  await helper.close();
+});
 
 it("shows an older view a search service's key as a kept sign-in, and a current view its consumer", async () => {
   const { grant, search, report } = await setup();
@@ -74,10 +105,7 @@ it("lists an older view the Web search list without the added services, and a cu
   const read = await older.invoke("inf:settings:web-search:get", []);
   expect(olderWebSearch.safeParse(read).success).toBe(true);
   expect(read).toEqual({
-    rows: [
-      { id: "codex", allowed: true },
-      { id: "exa", allowed: false },
-    ],
+    rows: [{ id: "codex", allowed: true }],
   });
   expect(
     webSearchViewSchema.parse(await current.invoke("inf:settings:web-search:get", [])),
