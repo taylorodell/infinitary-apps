@@ -201,15 +201,24 @@ describe("fileArgument", () => {
 describe("the journey groups command", () => {
   const run = (group: string) => {
     const dir = scratchDir("infinitary-journey-groups-");
-    const bin = join(dir, "bin");
-    mkdirSync(bin);
     const log = join(dir, "pnpm.log");
     writeFileSync(log, "");
-    writeFileSync(join(bin, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\n');
-    chmodSync(join(bin, "pnpm"), 0o755);
+    const env = hostEnv();
+    const nodeArgs: string[] = [];
+    if (process.platform === "win32") {
+      // Windows cannot execute a shebang recorder when the CLI spawns pnpm without a shell.
+      nodeArgs.push("--import", "./tests/helpers/journeyPnpmPreload.mjs");
+    } else {
+      const bin = join(dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\n');
+      chmodSync(join(bin, "pnpm"), 0o755);
+      env.PATH = `${bin}:${env.PATH}`;
+    }
     const result = spawnSync(
       process.execPath,
       [
+        ...nodeArgs,
         "scripts/journey-groups.ts",
         "--platform",
         "linux",
@@ -223,7 +232,7 @@ describe("the journey groups command", () => {
       ],
       {
         cwd: root,
-        env: { ...hostEnv(), PATH: `${bin}:${hostEnv().PATH}`, COMMAND_LOG: log },
+        env: { ...env, COMMAND_LOG: log },
         encoding: "utf8",
       },
     );
@@ -247,7 +256,9 @@ describe("the journey groups command", () => {
   });
 
   it("refuses a group outside its count", () => {
-    expect(run("4/3").status).toBe(2);
+    const { status, call } = run("4/3");
+    expect(status).toBe(2);
+    expect(call).toBe("");
   });
 });
 
