@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-request-reasons",
+      "reason": "Only the repository's choice of journeys to run on a branch changes, not the app."
+    }
+  ]
+}

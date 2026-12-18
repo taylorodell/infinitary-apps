@@ -108,7 +108,10 @@ export type Reasons = Map<string, string[]>;
 // marked `request` also runs on a task branch's request (requested()). A path
 // ending in `/` names a folder and one ending in `*` a name prefix, so a file
 // added later matches too.
-const REQUESTED_FALLBACK = "targeted fallback a request runs";
+const FALLBACK = "targeted fallback";
+const REQUESTED_FALLBACK = `${FALLBACK} a request runs`;
+const DECLARED = "the change's commits declare it reaches this journey";
+const FREEZE = "edits the freeze recorder or the main process's start or clock:";
 // The host's own cards: what it raises, threads and releases, whatever task wrote them.
 const HOST_CARD_PATHS = [
   "src/shared/cardAnswers.ts",
@@ -345,7 +348,7 @@ export function freezeJourneyReason(changed: readonly string[]): string | undefi
   );
   if (reaches.length === 0) return undefined;
   const named = reaches.slice(0, 3).join(", ");
-  return `edits the freeze recorder or the main process's start or clock: ${named}${reaches.length > 3 ? ` and ${reaches.length - 3} more` : ""}`;
+  return `${FREEZE} ${named}${reaches.length > 3 ? ` and ${reaches.length - 3} more` : ""}`;
 }
 
 /**
@@ -849,11 +852,13 @@ export function select({
   if (served.size > 0)
     for (const spec of specs)
       for (const tool of scriptedTools(narrowOf(spec))) toolUsers.set(tool, (toolUsers.get(tool) ?? 0) + 1);
-  const reasons: Reasons = new Map();
+  // requested() needs every match, both to count helper readers and to find
+  // a qualifying reason after matches that only run in the sweep.
+  const matchesBySpec = new Map<string, Set<string>>();
   const add = (spec: string, why: string) => {
-    const list = reasons.get(spec) ?? [];
-    if (list.length < 3 && !list.includes(why)) list.push(why);
-    reasons.set(spec, list);
+    const matches = matchesBySpec.get(spec) ?? new Set<string>();
+    matches.add(why);
+    matchesBySpec.set(spec, matches);
   };
   const sourceImportCache = new Map<string, string[]>();
   const sourceImports = (file: string) => {
@@ -984,6 +989,8 @@ export function select({
   // any edit to it; its readers still follow the other rules.
   for (const bySpec of furtherOf.values())
     if (bySpec.size <= JOURNEY_SELECTION_CAP) for (const [spec, why] of bySpec) add(spec, why);
+  const reasons: Reasons = new Map();
+  for (const [spec, matches] of matchesBySpec) reasons.set(spec, [...matches]);
   const available = new Set(specs);
   for (const row of FALLBACKS) {
     const matches = changed.filter((file) =>
@@ -997,8 +1004,7 @@ export function select({
     for (const name of row.specs) {
       const spec = `${E2E}/${name}`;
       if (!available.has(spec)) throw new Error(`Stale journey fallback target: ${spec}`);
-      // Keep every existing reason, including a full three-reason list.
-      const kind = row.request ? REQUESTED_FALLBACK : "targeted fallback";
+      const kind = row.request ? REQUESTED_FALLBACK : FALLBACK;
       reasons.set(spec, [...(reasons.get(spec) ?? []), `${kind} for ${matches.join(", ")}`]);
     }
   }
@@ -1006,7 +1012,7 @@ export function select({
     // A misspelt name would silently run nothing the author promised.
     if (!available.has(spec))
       throw new Error(`A commit's Journeys: trailer names ${spec}, which is not a journey`);
-    reasons.set(spec, [...(reasons.get(spec) ?? []), "the change's commits declare it reaches this journey"]);
+    reasons.set(spec, [...(reasons.get(spec) ?? []), DECLARED]);
   }
   return reasons;
 }
@@ -1132,6 +1138,13 @@ export async function localMacAdvice(files: readonly string[], base: string): Pr
   return commands.length ? ["On a Mac at the head you will push, run before pushing:", ...commands] : [];
 }
 
+/** Explicit additions stay visible even when three ordinary matches fill the explanation. */
+function explanation(whys: string[]): string[] {
+  return whys.filter((why, index) =>
+    index < 3 || why.startsWith(FALLBACK) || why === DECLARED || why.startsWith(FREEZE),
+  );
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const value = (flag: string, fallback: string) => {
@@ -1150,7 +1163,7 @@ async function main(): Promise<void> {
     console.log(JSON.stringify({ base: value("--base", "origin/main"), head: git(["rev-parse", value("--head", "HEAD")]).trim(), ...coverage }, null, 2));
     if (args.includes("--ran") && coverage.missing.length) process.exitCode = 1;
   } else if (args.includes("--json"))
-    console.log(JSON.stringify(Object.fromEntries(files.map((file) => [file, reasons.get(file)])), null, 2));
+    console.log(JSON.stringify(Object.fromEntries(files.map((file) => [file, explanation(reasons.get(file)!)])), null, 2));
   else {
     for (const file of files) console.log(file);
     // Stdout remains the file list for shell consumers; JSON stays machine-only.
