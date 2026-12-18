@@ -206,7 +206,9 @@ function handedCard(brief: string): { file: string; body: string } {
   const request: { messages: { content: string | { text?: string }[] | null }[] } =
     JSON.parse(brief);
   const file = request.messages
-    .flatMap(({ content }) => (typeof content === "string" ? [content] : (content ?? [])))
+    .flatMap<string | { text?: string }>(({ content }) =>
+      typeof content === "string" ? [content] : (content ?? []),
+    )
     .map(
       (block) =>
         /open it to read the card:\n- ([^\r\n]+)/.exec(
