@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-move-fixture-lf",
+      "reason": "Only the disposable Git project used by task move tests changes its checkout line endings."
+    }
+  ]
+}
