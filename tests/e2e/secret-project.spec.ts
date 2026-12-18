@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
@@ -10,6 +10,7 @@ import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "../../src/shared/secr
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { seedProject } from "./projectSeed";
+import { shName } from "./secretsFixtures";
 import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
 import { shownCard } from "./stack";
 import { pressKey, runFromSearch } from "./windowKeys";
@@ -28,11 +29,9 @@ import { pressKey, runFromSearch } from "./windowKeys";
 const ENTRY = { ref: "website-deploy", label: "Website deployment", environment: "Staging" };
 /** The project's deploy script: the same bytes in every task's copy, writing where it runs. */
 const DEPLOY = 'test -n "$DEPLOY_TOKEN" && echo "$*" >> "$PWD/ran"\n';
-// A run names the real file behind its program: on Debian and Ubuntu /bin/sh is dash.
-const SH = basename(realpathSync("/bin/sh"));
-const TITLE = SECRET_APPROVAL_CARD_WORDS.titleProgram([secretName([ENTRY], ENTRY.ref)], SH);
 
 test("Always allow in one task lets a later task of the same project run the same script with no card", async () => {
+  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram([secretName([ENTRY], ENTRY.ref)], shName());
   const userDataDir = scratchDir("infinitary-secret-project-");
   const worktrees = join(userDataDir, "worktrees");
   const db = openDatabase(userDataDir);
@@ -114,10 +113,13 @@ test("Always allow in one task lets a later task of the same project run the sam
 
     const first = await run("deploy-monday", "deploy-1", ["--staging"]);
     expect(first.state).toBe("waiting");
-    await expect(cardBody(shownCard(page, TITLE), TITLE).locator("body")).toBeVisible();
+    await expect(cardBody(shownCard(page, title), title).locator("body")).toBeVisible();
     await runFromSearch(app, page, "focus.card-actions");
     await pressKey(
-      shownCard(page, TITLE).getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
+      shownCard(page, title).getByRole("button", {
+        name: SECRETS_WORDS.always,
+        exact: true,
+      }),
       "Enter",
     );
     await expect.poll(() => state(first.request)).toEqual({ state: "completed", confirmations: 1 });
@@ -126,7 +128,7 @@ test("Always allow in one task lets a later task of the same project run the sam
     // Tuesday's task is another copy of the same project: the same run needs no card.
     const later = await run("deploy-tuesday", "deploy-2", ["--staging"]);
     await expect.poll(() => state(later.request)).toEqual({ state: "completed", confirmations: 1 });
-    await expect(shownCard(page, TITLE)).toHaveCount(0);
+    await expect(shownCard(page, title)).toHaveCount(0);
     expect(ran("deploy-tuesday")).toBe("--staging\n");
 
     // Other arguments, another project and an edited script are other runs.

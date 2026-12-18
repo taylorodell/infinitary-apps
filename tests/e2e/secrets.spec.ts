@@ -31,7 +31,7 @@ import {
   programTitle,
   REASON,
   REFERENCE,
-  SH,
+  shName,
   TOKEN,
 } from "./secretsFixtures";
 import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
@@ -148,7 +148,7 @@ test("secure entry and an exact command meet at the app's trusted approval", asy
       section.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
       "Enter",
     );
-    const title = programTitle([{ ref: ENTERED, label: LABEL }], SH);
+    const title = programTitle([{ ref: ENTERED, label: LABEL }], shName());
     const card = shownCard(page, title);
     await expect(card).toBeVisible();
     // Since INF-7339's plan, piece 4, the task that asked sits in the line above the title.
@@ -421,7 +421,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
         (await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view())
           .rules.length,
     );
-  const title = programTitle([entry], SH);
+  const title = programTitle([entry], shName());
   const answer = async (card: string, label: string) => {
     // The shown card's frame, never one page-wide: the card answered just
     // before, with the same title, keeps its frame drawn while it leaves, and
@@ -597,7 +597,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
       );
     const previewTitle = SECRET_APPROVAL_CARD_WORDS.titleProgram(
       [secretName([entry, preview], preview.ref)],
-      SH,
+      shName(),
     );
     const long = await previewRun("preview-held", ["/bin/sh", held]);
     expect(long.state).toBe("waiting");
@@ -631,7 +631,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
     await pressKey(review, "Enter");
     await expect(cardBody(page, previewTitle).locator("body")).toBeVisible();
     await expect(
-      shownCard(page, SECRET_APPROVAL_CARD_WORDS.titleProgram(["Old website preview"], SH)),
+      shownCard(page, SECRET_APPROVAL_CARD_WORDS.titleProgram(["Old website preview"], shName())),
     ).toHaveCount(0);
     await answer(previewTitle, SECRETS_WORDS.deny);
     await expect.poll(() => state(renamed.request)).toEqual({ state: "denied", confirmations: 4 });

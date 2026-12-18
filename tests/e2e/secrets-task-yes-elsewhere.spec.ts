@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
@@ -10,6 +10,7 @@ import { heroShot, regionShot } from "./pictures";
 import { readSavedData } from "./savedData";
 import { savedText } from "./savedText";
 import { TASK_YES_GOAL, TASK_YES_REPORT, taskYesElsewhere } from "./scenarios/taskYesElsewhere";
+import { shName } from "./secretsFixtures";
 import { type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { showCard, shownCard } from "./stack";
@@ -40,7 +41,6 @@ import {
  * No real account, Keychain or sign-in is touched.
  */
 
-const SH = basename(realpathSync("/bin/sh"));
 const ENTRY = { ref: "release-upload", label: "Release upload", environment: "Production" };
 const TOKEN = "invented-release-upload-token";
 const TASK_TITLE = "Upload the release";
@@ -114,13 +114,14 @@ test("Allow for this task on a computer that runs work covers the task's later r
   ]);
 
   // The first run's card offers Allow for this task, its line naming that computer.
-  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram([ENTRY.label], SH);
+  const program = shName();
+  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram([ENTRY.label], program);
   const card = shownCard(page, title);
   // The computer's own setup card may be shown first; the approval waits beside it.
   await expect.poll(() => secretsView(app).then((v) => v.uses.length), { timeout: 90_000 }).toBe(1);
   await showCard(page, title);
   const body = cardBody(card, title).locator("body");
-  await expect(body).toContainText(SECRET_APPROVAL_CARD_WORDS.taskOn(SH, false, MINI));
+  await expect(body).toContainText(SECRET_APPROVAL_CARD_WORDS.taskOn(program, false, MINI));
   const allow = card.getByRole("button", { name: SECRETS_WORDS.task, exact: true });
   await expect(allow).toBeVisible();
   if (evidence) {
@@ -163,7 +164,7 @@ test("Allow for this task on a computer that runs work covers the task's later r
   const section = settingsSection(page, "secrets");
   const row = section.locator(`[data-secret-row="${ENTRY.ref}"]`);
   const allowance = row.getByText(
-    m.settingsSecretsAllowedForTaskRowOn({ program: SH, task: TASK_TITLE, computer: MINI }),
+    m.settingsSecretsAllowedForTaskRowOn({ program, task: TASK_TITLE, computer: MINI }),
   );
   await expect(allowance).toBeVisible();
   await expect(

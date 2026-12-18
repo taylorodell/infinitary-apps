@@ -26,7 +26,7 @@ import {
   PROTECTED_USE_TITLE,
   protectedSecretUse,
 } from "./scenarios/protectedSecretUse";
-import { LABEL, PAIRED_FROM_HERE, programTitle, REFERENCE, SH, TOKEN } from "./secretsFixtures";
+import { LABEL, PAIRED_FROM_HERE, programTitle, REFERENCE, shName, TOKEN } from "./secretsFixtures";
 import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { cardMeta, shownCard } from "./stack";
@@ -203,7 +203,10 @@ printf '%s' "$SERVICE_TOKEN"
     // INF-1690's card names the secret and the task that asked, and says who asks:
     // since INF-7339's plan, piece 4, the task sits in the line above the title
     // and the reason's label names the crewmate.
-    const title = programTitle([{ ref: REFERENCE, label: LABEL, environment: "Disposable" }], SH);
+    const title = programTitle(
+      [{ ref: REFERENCE, label: LABEL, environment: "Disposable" }],
+      shName(),
+    );
     const approval = shownCard(page, title);
     await expect(approval).toBeVisible();
     await expect(cardMeta(page, title)).toContainText(PROTECTED_USE_TITLE);
@@ -285,7 +288,10 @@ printf 'ran\n' >> "$PWD/executions"
       },
     );
     await askFirstmate(page, PROTECTED_USE_PROMPT);
-    const title = programTitle([{ ref: REFERENCE, label: LABEL, environment: "Disposable" }], SH);
+    const title = programTitle(
+      [{ ref: REFERENCE, label: LABEL, environment: "Disposable" }],
+      shName(),
+    );
     const approval = shownCard(page, title);
     await expect(approval).toBeVisible();
     await pressKey(
@@ -353,7 +359,10 @@ done
       },
     );
     await askFirstmate(page, PROTECTED_USE_PROMPT);
-    const title = programTitle([{ ref: REFERENCE, label: LABEL, environment: "Disposable" }], SH);
+    const title = programTitle(
+      [{ ref: REFERENCE, label: LABEL, environment: "Disposable" }],
+      shName(),
+    );
     const approval = shownCard(page, title);
     await expect(approval).toBeVisible();
     await pressKey(
