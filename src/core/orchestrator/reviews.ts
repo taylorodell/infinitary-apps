@@ -285,11 +285,21 @@ export class Reviews {
       ),
     );
     const validation = builder.delivery?.liveValidation;
-    const outcomes = this.options.tasks.delivery.outcomes(builder);
+    const outcomes = this.options.tasks.delivery.outcomes(builder, headSha);
     const repair = await this.repairForReview(builder, headSha);
     return {
       ...(repair ? { repair } : {}),
-      ...(outcomes ? { outcomes } : {}),
+      ...(outcomes
+        ? {
+            outcomes: {
+              ...outcomes,
+              items: outcomes.items.map((item) => ({
+                ...item,
+                checks: item.checks.filter(({ current }) => current),
+              })),
+            },
+          }
+        : {}),
       builderTitle: builder.title,
       builderGoal: builder.goal?.trim() || builder.title,
       branch: builder.branch,

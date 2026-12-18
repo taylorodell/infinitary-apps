@@ -980,7 +980,8 @@ The merge card presents the live-validation result, evidence and limitations bes
 The task-detail read keeps the shared Live validation verdict and counts with an open Scenario, Result and Evidence table and keyboard-openable retained files as supporting history under the Info tab's More row in the existing record frame.
 More starts closed, so validation does not displace the record's overview and ordinary rows.
 Delivery and timeline rows contain evidence metadata and compact references, never transcript bytes or a repeated copy of the complete validation state.
-The detail reader loads only bounded retained text for presentation, never media bytes or repeated proof hashes.
+The detail reader loads only bounded retained text for presentation.
+Outcome availability reuses verified file-identity facts while the kept file and its poster are unchanged.
 Digest verification remains uncached at review and delivery gates.
 Retained pictures and recording posters open the existing picture and demo viewer, with focus returning to their record control.
 Only media named by that record's retained proof may open, and playback requires the captain's press.

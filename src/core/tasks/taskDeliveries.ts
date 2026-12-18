@@ -135,8 +135,18 @@ export class TaskDeliveries {
     this.outcomeEvidenceAvailable = available;
   }
 
-  outcomes(task: TaskRecord) {
-    return readTaskOutcomes(this.tasks, this.outcomeCards, task, this.outcomeEvidenceAvailable);
+  outcomes(task: TaskRecord, head?: string) {
+    return readTaskOutcomes(
+      this.tasks,
+      this.outcomeCards,
+      task,
+      this.outcomeEvidenceAvailable,
+      head,
+    );
+  }
+
+  archiveOutcomes(task: TaskRecord) {
+    return readTaskOutcomes(this.tasks, this.outcomeCards, task);
   }
 
   recordLiveValidation(

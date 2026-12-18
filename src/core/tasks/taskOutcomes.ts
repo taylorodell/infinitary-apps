@@ -6,6 +6,7 @@ import {
   gapPermission,
   latestValidationRun,
   observationEvidence,
+  sameScenario,
   type ValidationEvidence,
   type ValidationOutcomeLink,
   type ValidationScenario,
@@ -196,13 +197,14 @@ export function readTaskOutcomes(
   cards: OutcomeCards,
   task: TaskRecord,
   available?: EvidenceAvailable,
+  assignedHead?: string,
 ): TaskOutcomes | undefined {
   const source = readOutcomeSource(tasks, cards, task);
   if (!source) return readArchivedOutcomes(task.delivery?.archivedOutcomes);
   const { sourceToken, filingConflict } = source;
   const state = task.delivery?.liveValidation;
   const latest = latestValidationRun(state);
-  const head = outcomeWorkHead(task.delivery);
+  const head = assignedHead ?? outcomeWorkHead(task.delivery);
   const availability = new Map<string, boolean>();
   const sameFiles = sameFilesOf(task.delivery);
   const accepted = acceptedValidation(state, head, sameFiles).ready;
@@ -225,97 +227,109 @@ export function readTaskOutcomes(
             historicalRuns.set(scenarioId, run);
         }
       }
-      const scenarioIds = new Set([...currentIds, ...historicalRuns.keys()]);
-      const checks: TaskOutcomes["items"][number]["checks"] = [...scenarioIds].map((scenarioId) => {
+      const byScenario = (scenarioId: string, revision: number | undefined) =>
+        plans
+          .find((plan) => plan.revision === revision)
+          ?.scenarios.find(({ id }) => id === scenarioId);
+      const checkRows = [...currentIds].map((scenarioId) => {
         const run = historicalRuns.get(scenarioId);
-        const isCurrent = currentIds.has(scenarioId);
-        const scenario = isCurrent
-          ? state?.scenarios.find((candidate) => candidate.id === scenarioId)
-          : undefined;
-        const historical = plans
-          .find(({ revision }) => revision === run?.scenarioRevision)
-          ?.scenarios.find((candidate) => candidate.id === scenarioId);
-        const observation = run?.observations.find(
-          (candidate) => candidate.scenario === scenarioId,
-        );
-        const home = observation?.carriedFrom ?? run?.revision;
-        const ownerRun = state?.runs.find(({ revision }) => revision === home);
-        const origin = ownerRun?.scenarioRevision;
-        const continuous =
-          currentLink &&
-          origin !== undefined &&
-          linkAt(origin, id) &&
-          run &&
-          plans
-            .filter(({ revision }) => revision >= origin && revision <= run.scenarioRevision)
-            .every(({ outcomeLinks }) => {
-              const binding = outcomeLinks?.find((entry) => entry.outcomeId === id);
-              return (
-                binding?.sourceToken === sourceToken &&
-                binding.scenarioIds.length === currentLink.scenarioIds.length &&
-                currentLink.scenarioIds.every((id) => binding.scenarioIds.includes(id))
-              );
-            });
-        const evidence = observationEvidence(state, run, observation).map((item) => {
-          const key = `${home}:${item.id}`;
-          let present = availability.get(key);
-          if (present === undefined) {
-            present = available?.(task.id, item) ?? false;
-            availability.set(key, present);
-          }
-          return {
-            id: item.id,
-            description: item.description,
-            taskId: task.id,
-            runRevision: home ?? 0,
-            available: present,
-          };
-        });
-        const stale =
-          needsReconciliation ||
-          filingConflict ||
-          !isCurrent ||
-          (Boolean(run) && currentLink?.sourceToken !== sourceToken) ||
-          Boolean(
-            run &&
-              (run.scenarioRevision !== state?.scenarioRevision ||
-                !scenario ||
-                !head ||
-                (!sameFiles(run.head, head) && !accepted) ||
-                !continuous),
-          );
-        const proof =
-          run?.completion === "complete" &&
-          run.verdict !== "no-surface" &&
-          observation &&
-          demonstrated(observation) &&
-          evidence.length === observation.evidence.length &&
-          evidence.length > 0 &&
-          evidence.every((item) => item.available);
-        const status: OutcomeStatus = stale
-          ? "stale"
-          : observation?.result === "fail"
-            ? "failed"
-            : state &&
-                scenario &&
-                observation?.result === "untested" &&
-                gapPermission(state, scenario, observation)
-              ? "accepted-gap"
-              : proof
-                ? accepted
-                  ? "verified"
-                  : "observed"
-                : "not-tested";
-        return {
-          id: scenarioId,
-          action: (stale && historical ? historical.action : scenario?.action) ?? scenarioId,
-          required: (scenario ?? historical)?.importance !== "supplementary",
-          status,
-          ...(observation ? { reason: observation.reason ?? observation.actual } : {}),
-          evidence,
-        };
+        const scenario = state?.scenarios.find(({ id }) => id === scenarioId);
+        const historical = byScenario(scenarioId, run?.scenarioRevision);
+        const sameClaim = Boolean(scenario && historical && sameScenario(scenario, historical));
+        return { scenarioId, scenario, run: sameClaim ? run : undefined };
       });
-      const relevant = currentLink ? checks.filter((check) => currentIds.has(check.id)) : checks;
+      const history = [...historicalRuns].flatMap(([scenarioId, run]) =>
+        checkRows.some((row) => row.scenarioId === scenarioId && row.run === run)
+          ? []
+          : [{ scenarioId, scenario: undefined, run }],
+      );
+      const checks: TaskOutcomes["items"][number]["checks"] = [...checkRows, ...history].map(
+        ({ scenarioId, scenario, run }) => {
+          const isCurrent = Boolean(scenario);
+          const historical = byScenario(scenarioId, run?.scenarioRevision);
+          const observation = run?.observations.find(
+            (candidate) => candidate.scenario === scenarioId,
+          );
+          const home = observation?.carriedFrom ?? run?.revision;
+          const ownerRun = state?.runs.find(({ revision }) => revision === home);
+          const origin = ownerRun?.scenarioRevision;
+          const continuous =
+            currentLink &&
+            origin !== undefined &&
+            linkAt(origin, id) &&
+            run &&
+            plans
+              .filter(({ revision }) => revision >= origin && revision <= run.scenarioRevision)
+              .every(({ outcomeLinks }) => {
+                const binding = outcomeLinks?.find((entry) => entry.outcomeId === id);
+                return (
+                  binding?.sourceToken === sourceToken &&
+                  binding.scenarioIds.length === currentLink.scenarioIds.length &&
+                  currentLink.scenarioIds.every((id) => binding.scenarioIds.includes(id))
+                );
+              });
+          const evidence = observationEvidence(state, run, observation).map((item) => {
+            const key = `${home}:${item.id}`;
+            let present = availability.get(key);
+            if (present === undefined) {
+              present = available?.(task.id, item) ?? false;
+              availability.set(key, present);
+            }
+            return {
+              id: item.id,
+              description: item.description,
+              taskId: task.id,
+              runRevision: home ?? 0,
+              available: present,
+            };
+          });
+          const stale =
+            needsReconciliation ||
+            filingConflict ||
+            !isCurrent ||
+            (Boolean(run) && currentLink?.sourceToken !== sourceToken) ||
+            Boolean(
+              run &&
+                (run.scenarioRevision !== state?.scenarioRevision ||
+                  !scenario ||
+                  !head ||
+                  (!sameFiles(run.head, head) && !accepted) ||
+                  !continuous),
+            );
+          const proof =
+            run?.completion === "complete" &&
+            run.verdict !== "no-surface" &&
+            observation &&
+            demonstrated(observation) &&
+            evidence.length === observation.evidence.length &&
+            evidence.length > 0 &&
+            evidence.every((item) => item.available);
+          const status: OutcomeStatus = stale
+            ? "stale"
+            : observation?.result === "fail"
+              ? "failed"
+              : state &&
+                  scenario &&
+                  observation?.result === "untested" &&
+                  gapPermission(state, scenario, observation)
+                ? "accepted-gap"
+                : proof
+                  ? accepted
+                    ? "verified"
+                    : "observed"
+                  : "not-tested";
+          return {
+            id: scenarioId,
+            action: (scenario ?? historical)?.action ?? scenarioId,
+            current: isCurrent,
+            required: (scenario ?? historical)?.importance !== "supplementary",
+            status,
+            ...(observation ? { reason: observation.reason ?? observation.actual } : {}),
+            evidence,
+          };
+        },
+      );
+      const relevant = checks.filter((check) => check.current);
       const required = relevant.filter((check) => check.required);
       const has = (status: OutcomeStatus) => relevant.some((check) => check.status === status);
       const status: OutcomeStatus =
@@ -323,7 +337,7 @@ export function readTaskOutcomes(
           ? "stale"
           : has("failed")
             ? "failed"
-            : has("stale")
+            : has("stale") || (!relevant.length && checks.length)
               ? "stale"
               : !required.length || required.some((check) => check.status === "not-tested")
                 ? "not-tested"

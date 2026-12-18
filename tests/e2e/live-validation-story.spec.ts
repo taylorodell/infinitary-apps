@@ -276,7 +276,7 @@ test("a saved story shows its recorded scenarios and opens their kept evidence",
   }
 });
 
-// INA-320: the record connects a declared promise to its actual check and retained evidence.
+// INA-320: unreviewed live evidence must not be labeled Verified.
 test("Outcomes opens a filed promise's check and evidence with the keyboard", async () => {
   test.setTimeout(120_000);
   const {
@@ -315,10 +315,11 @@ test("Outcomes opens a filed promise's check and evidence with the keyboard", as
     const transcriptControl = outcomes
       .locator("summary")
       .filter({ hasText: "Reopened reading transcript" });
+    await expect(outcomes.locator("pre")).toHaveCount(0);
     await pressKey(transcriptControl, "Enter");
     await expect(outcomes.locator("pre")).toContainText(note);
     await pressKey(transcriptControl, "Enter");
-    await expect(outcomes.locator("pre")).toBeHidden();
+    await expect(outcomes.locator("pre")).toHaveCount(0);
     const evidenceDir = process.env.INFINITARY_TASK_EVIDENCE_DIR;
     if (evidenceDir) await regionShot(recordCard(page), join(evidenceDir, "info-more-after.png"));
     const heroDir = process.env.OUTCOMES_HERO_DIR;

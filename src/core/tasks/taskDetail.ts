@@ -189,9 +189,12 @@ export function taskDetailOf(
       },
     ];
   });
+  const outcomes = tasks.delivery.outcomes(record);
   const proof = liveValidationSummary(
     record.delivery?.liveValidation,
-    outcomeWorkHead(record.delivery),
+    outcomes
+      ? outcomeWorkHead(record.delivery)
+      : (record.delivery?.headSha ?? record.delivery?.validationHead),
     Boolean(record.delivery?.prUrl || record.delivery?.changeLabel),
     sameFilesOf(record.delivery),
   );
@@ -212,7 +215,6 @@ export function taskDetailOf(
     });
   }
   if (proof) for (const row of proof.rows) row.evidence = readFiles(row.evidence);
-  const outcomes = tasks.delivery.outcomes(record);
   const outcomeFiles = new Map<number, Map<string, ValidationEvidence>>();
   for (const item of outcomes?.items ?? []) {
     for (const check of item.checks) {

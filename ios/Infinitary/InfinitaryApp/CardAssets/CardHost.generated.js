@@ -254314,6 +254314,7 @@ ${startersHtml()}`;
             id: string(),
             action: string(),
             required: boolean(),
+            current: boolean(),
             status: outcomeStatus,
             reason: string().optional(),
             evidence: array(

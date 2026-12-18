@@ -27,6 +27,7 @@ export const taskOutcomesSchema = z.object({
           id: z.string(),
           action: z.string(),
           required: z.boolean(),
+          current: z.boolean(),
           status: outcomeStatus,
           reason: z.string().optional(),
           evidence: z.array(

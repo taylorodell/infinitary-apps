@@ -16,7 +16,7 @@ import { carryTakenOverReview } from "./takeoverCarry";
 
 fakeCrewTimersEachTest();
 
-// INA-320: a saved one-part build uses its submitted correction and does not rebind an old pass.
+// INA-320: finishing progress cannot substitute for an untested required check.
 it("keeps a saved part's outcome keyed to the submitted choice and owning run", async () => {
   const choice = (value: string) => [{ name: "presentation", values: [value], changed: true }];
   const menu = "Keep the sign-in out of the menu while verification is pending.";
@@ -265,6 +265,10 @@ it("keeps a saved part's outcome keyed to the submitted choice and owning run", 
     writeFileSync(keptPath, originalBytes);
   }
   const newer = "2".repeat(40);
+  const stored = h.tasks.get(taskId);
+  if (!stored) throw new Error("Expected the filed task before changing heads");
+  expect(h.tasks.delivery.outcomes(stored, newer)?.items[0]?.status).toBe("stale");
+  expect(h.tasks.delivery.outcomes(stored)?.items[0]?.status).toBe("verified");
   h.tasks.delivery.recordChangeEvidence(taskId, { localTip: { head: newer, at: 10 } });
   expect(outcomes()?.items[0]?.status).toBe("stale");
   const equivalent = "3".repeat(40);
@@ -451,7 +455,6 @@ it("keeps a saved part's outcome keyed to the submitted choice and owning run", 
   });
   const menuCheck = {
     ...scenario,
-    id: "unverified-menu",
     action: "Inspect the pending sign-in menu",
   };
   h.tasks.delivery.recordLiveValidation(
@@ -467,9 +470,21 @@ it("keeps a saved part's outcome keyed to the submitted choice and owning run", 
   expect(outcomes()?.items[0]).toMatchObject({
     status: "not-tested",
     checks: [
-      { id: menuCheck.id, status: "not-tested", evidence: [] },
-      { id: scenario.id, status: "stale", evidence: [{ runRevision: 2 }] },
-      { id: keyedCheck.id, status: "stale", evidence: [{ runRevision: 2 }] },
+      {
+        id: menuCheck.id,
+        action: menuCheck.action,
+        current: true,
+        status: "not-tested",
+        evidence: [],
+      },
+      {
+        id: scenario.id,
+        action: scenario.action,
+        current: false,
+        status: "stale",
+        evidence: [{ runRevision: 2 }],
+      },
+      { id: keyedCheck.id, current: false, status: "stale", evidence: [{ runRevision: 2 }] },
     ],
   });
 });

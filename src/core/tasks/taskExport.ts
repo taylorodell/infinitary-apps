@@ -258,7 +258,7 @@ export type TaskExportBundle = {
 export type TaskExportSource = {
   projects: { list(): ProjectRecord[] };
   list(): TaskRecord[];
-  delivery?: Pick<TaskDeliveries, "outcomes">;
+  delivery?: Pick<TaskDeliveries, "archiveOutcomes">;
   archive?: {
     recordedSessions?(id: string): TaskSession[];
     sessionObservations?(
@@ -335,7 +335,7 @@ export function exportTaskRecords(source: TaskExportSource, now = Date.now()): s
         : undefined;
       const archivedOutcomes = task.shape?.unsafe_data_reader
         ? undefined
-        : archiveOutcomeFacts(task, source.delivery?.outcomes(task));
+        : archiveOutcomeFacts(task, source.delivery?.archiveOutcomes(task));
       return {
         kind: "task",
         ...rest,

@@ -114,8 +114,8 @@ const STORY_SQUASH_TEXT = contractChange("story-squash-text");
 
 /** A crewmate's steps filed at once (`card-steps-now.md`). */
 const CARD_STEPS_NOW = contractChange("card-steps-now");
-/** A plan card's parts past an older home's count (`plan-parts-uncapped.md`). */
 const DECLARED_TASK_OUTCOMES = contractChange("declared-task-outcomes");
+/** A plan card's parts past an older home's count (`plan-parts-uncapped.md`). */
 const PLAN_PARTS_UNCAPPED = contractChange("plan-parts-uncapped");
 /** What a home without `plan-parts-uncapped` reads of one plan card: its strict schema refuses more. */
 const OLDER_HOME_PLAN_PARTS_MAX = 12;

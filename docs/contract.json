@@ -85502,6 +85502,9 @@
                           "required": {
                             "type": "boolean"
                           },
+                          "current": {
+                            "type": "boolean"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -85551,6 +85554,7 @@
                           "id",
                           "action",
                           "required",
+                          "current",
                           "status",
                           "evidence"
                         ]

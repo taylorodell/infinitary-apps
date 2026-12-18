@@ -1280,7 +1280,7 @@
         if (
           item.needsReconciliation ||
           !item.checks.length ||
-          !item.checks.some((check) => check.required)
+          !item.checks.some((check) => check.current && check.required)
         ) {
           const reason = document.createElement("p");
           reason.className = "words";
@@ -1291,11 +1291,14 @@
         }
         for (const check of item.checks) {
           const line = document.createElement("div");
-          line.setAttribute("data-outcome-check", `${item.id}:${check.id}`);
+          line.setAttribute(
+            "data-outcome-check",
+            `${item.id}:${check.id}:${check.current ? "current" : "history"}`,
+          );
           const target = [...document.querySelectorAll("[data-validation-check]")].find(
             (element) => element.getAttribute("data-validation-check") === check.id,
           );
-          if (target instanceof HTMLElement) {
+          if (check.current && target instanceof HTMLElement) {
             const go = document.createElement("button");
             go.type = "button";
             go.textContent = check.action;
@@ -1330,12 +1333,20 @@
             }
             const details = document.createElement("details");
             details.className = "row";
-            const key = `${item.id}:${check.id}:${ref.runRevision}:${ref.id}`;
+            const key = `${item.id}:${check.id}:${check.current ? "current" : "history"}:${ref.runRevision}:${ref.id}`;
             details.setAttribute("data-outcome-proof", key);
             details.open = opens.has(key);
             const summary = document.createElement("summary");
             summary.textContent = ref.description;
-            details.append(summary, proofFigure(proof));
+            details.append(summary);
+            const paintProof = () => {
+              if (details.open && details.childElementCount === 1)
+                details.append(proofFigure(proof));
+              if (!details.open && details.lastElementChild !== summary)
+                details.lastElementChild?.remove();
+            };
+            details.addEventListener("toggle", paintProof);
+            paintProof();
             line.append(details);
           }
           row.append(line);
