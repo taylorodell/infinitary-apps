@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-journey-workflow-recorder",
+      "reason": "Only the Windows test fixture that records the Mac journey workflow's Playwright arguments changes. The app and workflow scheduling are unchanged."
+    }
+  ]
+}

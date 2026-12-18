@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { compileFunction, constants } from "node:vm";
 import { data, Evaluator, Lexer, Parser } from "@actions/expressions";
 import { expect } from "vitest";
@@ -656,18 +656,24 @@ export function journeysRun(
   };
   const run = verify.jobs.lane?.steps?.find((step) => step.id === "e2e")?.run ?? "";
   const dir = scratchDir("infinitary-job-cores-");
-  const bin = join(dir, "bin");
-  mkdirSync(bin);
   const log = join(dir, "pnpm.log");
   writeFileSync(log, "");
-  writeFileSync(join(bin, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\n');
-  chmodSync(join(bin, "pnpm"), 0o755);
   const { RUNNER_UP_CORES: _unset, ...env } = hostEnv();
+  if (process.platform === "win32") {
+    // journey-groups spawns pnpm without a shell, so Windows cannot run a shebang stand-in.
+    const recorder = pathToFileURL(join(root, "tests/helpers/journeyPnpmPreload.mjs"));
+    env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ""} --import=${recorder.href}`.trim();
+  } else {
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "pnpm"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\n');
+    chmodSync(join(bin, "pnpm"), 0o755);
+    env.PATH = `${bin}:${env.PATH}`;
+  }
   const result = spawnSync("bash", ["--noprofile", "--norc", "-e", "-c", run], {
     cwd: root,
     env: {
       ...env,
-      PATH: `${bin}:${env.PATH}`,
       COMMAND_LOG: log,
       INFINITARY_E2E_TAG: "",
       // The runner's own temporary folder, where the step keeps its log.
