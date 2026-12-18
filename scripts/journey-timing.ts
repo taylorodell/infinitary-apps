@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
 
@@ -40,13 +40,15 @@ export function journeyTiming(report: JSONReport | null, context: TimingContext)
       }[];
     }
   >();
+  const rootPrefix = `${resolve(".")}${sep}`;
   const visit = (suite: JSONReportSuite) => {
     for (const spec of suite.specs) {
+      // Resolve renderer paths too, then match the slash-separated paths in requestedFiles.
+      const file = resolve("tests/e2e", spec.file);
+      const relative = file.startsWith(rootPrefix)
+        ? file.slice(rootPrefix.length).replaceAll(sep, "/")
+        : spec.file;
       for (const test of spec.tests) {
-        // Preserve renderer paths too; never collapse files to their basename.
-        const file = resolve("tests/e2e", spec.file);
-        const root = resolve(".");
-        const relative = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : spec.file;
         const key = JSON.stringify([relative, test.projectName]);
         let group = groups.get(key);
         if (!group) {

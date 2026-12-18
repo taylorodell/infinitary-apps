@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-journey-timing-paths",
+      "reason": "Only the repository's journey timing exporter on Windows changes, not the app."
+    }
+  ]
+}
