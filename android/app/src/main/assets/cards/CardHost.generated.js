@@ -254330,6 +254330,18 @@ ${startersHtml()}`;
       })
     )
   });
+  const archivedEvidence = taskOutcomesSchema.shape.items.element.shape.checks.element.shape.evidence.element.omit({
+    available: true
+  });
+  const archivedCheck = taskOutcomesSchema.shape.items.element.shape.checks.element.omit({ status: true, evidence: true }).extend({ evidence: array(archivedEvidence) });
+  taskOutcomesSchema.omit({ items: true }).extend({
+    items: array(
+      taskOutcomesSchema.shape.items.element.omit({ status: true, checks: true }).extend({ checks: array(archivedCheck) })
+    ),
+    bindings: array(
+      object({ revision: number(), links: array(validationOutcomeLinkSchema) })
+    )
+  });
   const TASK_TIME_LANES = [
     "working",
     "checks",
