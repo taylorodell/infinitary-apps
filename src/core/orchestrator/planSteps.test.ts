@@ -640,7 +640,11 @@ describe("an approved plan's chain", () => {
       initialAnswers?: CardAnswer[],
     ) {
       const h = await plannerWithPlanCard(declared);
-      h.supervisor.cardActions.act(h.plan.id, "defer", "chrome", { answers: initialAnswers });
+      if (initialAnswers) {
+        h.supervisor.cardActions.act(h.plan.id, "defer", "chrome", { answers: initialAnswers });
+      } else {
+        h.supervisor.cardActions.act(h.plan.id, "defer");
+      }
       await tick();
       const build = h.supervisor.intake.plan({
         title: "Build the saved plan: Gemini sign-in",
