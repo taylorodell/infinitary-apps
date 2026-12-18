@@ -6,6 +6,9 @@
  * plan keeps it and starts nothing, whatever the captain chose, and the first
  * mate's start_plan makes each its own task with its own card, once.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { CardAnswer } from "@shared/cardAnswers";
 import { cardNavigationParts } from "@shared/cardParts";
 import { inLanguage } from "@shared/i18n/current";
 import { wordSaidMarks } from "@shared/i18n/said";
@@ -32,7 +35,10 @@ import {
   strip,
 } from "../../../tests/helpers/planCards";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { crewmateCardPicturesDir } from "../paths";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
+import { keepValidationEvidence, keptValidationEvidenceAvailable } from "../pi/validationEvidence";
 import type { BoundTool } from "../session/tools";
 import { bindTool } from "../session/tools";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
@@ -42,6 +48,7 @@ import { seedTask } from "../tasks/seedTask";
 import { queryTasks } from "../tasks/taskQuery";
 import type { CrewmateSpec } from "./crewSession";
 import { Scheduler } from "./scheduler";
+import { carryTakenOverReview } from "./takeoverCarry";
 import { lookOnClose, TASK_CLOSED_EVENT, TASK_EVENTS_ID, withTaskEvents } from "./taskEvents";
 import { renderWake, type WakeFacts } from "./wakes";
 
@@ -627,9 +634,13 @@ describe("an approved plan's chain", () => {
   // \"approve and build\" on the original card where i pressed \"save\"".
   describe("a saved plan's build", () => {
     /** A plan saved with Save and defer, its saved build filed and the first mate's seat hooked. */
-    async function saved(declared: Record<string, unknown>, cannot?: string) {
+    async function saved(
+      declared: Record<string, unknown>,
+      cannot?: string,
+      initialAnswers?: CardAnswer[],
+    ) {
       const h = await plannerWithPlanCard(declared);
-      h.supervisor.cardActions.act(h.plan.id, "defer");
+      h.supervisor.cardActions.act(h.plan.id, "defer", "chrome", { answers: initialAnswers });
       await tick();
       const build = h.supervisor.intake.plan({
         title: "Build the saved plan: Gemini sign-in",
@@ -690,6 +701,268 @@ describe("an approved plan's chain", () => {
       await tick();
       expect(h.tasks.get(h.build.id)?.status).toBe("done");
       expect(h.tasks.starts.startAttemptOf(h.build.id)).toBeUndefined();
+    });
+
+    // INA-320: a saved one-part build uses its submitted correction and does not rebind an old pass.
+    it("keeps a saved part's outcome keyed to the submitted choice and owning run", async () => {
+      const choice = (value: string) => [{ name: "presentation", values: [value], changed: true }];
+      const h = await saved(
+        {
+          parts: [{ ...GUARD, outcomes: [{ id: "guard-unverified", goalQuote: GUARD.goal }] }],
+          required_actions: [],
+        },
+        undefined,
+        choice("wide"),
+      );
+      expect(h.tasks.get(h.build.id)).toMatchObject({ startPolicy: "on-request" });
+      expect(h.tasks.get(h.taskId)?.delivery?.requiredActionOffer?.chain?.filed).toBeUndefined();
+      expect(h.tasks.starts.startAttemptOf(h.build.id)).toBeUndefined();
+      h.supervisor.cards.addMessage(
+        h.plan.id,
+        "captain",
+        "Use compact presentation.",
+        undefined,
+        choice("compact"),
+      );
+      h.supervisor.hostOps.runTaskOp(h.build.id, "start-task");
+      await tick();
+      const started = h.supervisor.startPlan(h.taskId);
+      if ("refused" in started) throw new Error(started.refused);
+      expect(started.filed.map(({ id }) => id)).toEqual([GUARD.id]);
+      const filedTask = started.filed[0]?.task;
+      if (!filedTask) throw new Error("Expected a filed change part");
+      const taskId = filedTask.id;
+      const outcomes = () => {
+        const record = h.tasks.get(taskId);
+        if (!record) throw new Error("Expected the filed task record");
+        return h.tasks.delivery.outcomes(record);
+      };
+      const first = outcomes();
+      if (!first) throw new Error("Expected the outcome declaration on the filed task");
+      expect(first?.source).toMatchObject({
+        taskId: h.taskId,
+        cardId: h.plan.id,
+        partId: GUARD.id,
+      });
+      expect(first?.items).toEqual([
+        {
+          id: "guard-unverified",
+          goalQuote: GUARD.goal,
+          needsReconciliation: false,
+          status: "not-tested",
+          checks: [],
+        },
+      ]);
+      expect(h.tasks.starts.startAttemptOf(h.build.id)).toBeUndefined();
+      const dispatch = await h.supervisor.starts.startQueuedNow(filedTask.key);
+      expect(dispatch).toContain(filedTask.key);
+      const again = h.supervisor.startPlan(h.taskId);
+      if ("refused" in again) throw new Error(again.refused);
+      expect(again.filed.map(({ task }) => task.id)).toEqual([taskId]);
+      await vi.waitFor(() =>
+        expect(h.tasks.timeline(taskId).some(({ kind }) => kind === "briefed")).toBe(true),
+      );
+      const pinned = h.tasks.timeline(taskId).filter(({ kind }) => kind === "briefed");
+      expect(pinned).toHaveLength(1);
+      const receipt = pinned[0];
+      if (!receipt) throw new Error("Expected the part's pinned brief");
+      const brief = h.tasks.servedBrief(receipt);
+      expect(brief).toContain('presentation: "compact"');
+      expect(brief).toContain('"id":"guard-unverified"');
+      expect(brief).toContain("plan a Google sign-in for Gemini plans");
+      expect(queryTasks(h.tasks, { key: filedTask.key }).rows[0]?.outcomes).toEqual(first);
+      const head = "1".repeat(40);
+      h.tasks.delivery.recordChangeEvidence(taskId, { validationHead: head });
+      const scenario = {
+        id: "unverified",
+        source: GUARD.goal,
+        importance: "required" as const,
+        action: "Open an unverified provider's sign-in",
+        expected: "The sign-in is not offered.",
+        adverse: "The unverified sign-in is offered.",
+        environment: "Isolated task records",
+        signal: "The filed part preserves the guard",
+        boundary: "Filed task record",
+      };
+      const link = {
+        outcomeId: "guard-unverified",
+        sourceToken: first.sourceToken,
+        scenarioIds: [scenario.id],
+      };
+      const plan = {
+        kind: "plan" as const,
+        reason: "Check the filed guard.",
+        previousRevision: 0,
+        scenarios: [scenario],
+      };
+      expect(() =>
+        h.tasks.delivery.recordLiveValidation(
+          taskId,
+          {
+            ...plan,
+            outcomeLinks: [{ ...link, scenarioIds: ["not-in-plan"] }],
+          },
+          { head },
+        ),
+      ).toThrow(/not-in-plan is absent/);
+      h.tasks.delivery.recordLiveValidation(taskId, { ...plan, outcomeLinks: [link] }, { head });
+      const dir = crewmateCardPicturesDir(h.paths, taskId);
+      const worktree = scratchDir("infinitary-outcome-proof-");
+      writeFileSync(join(worktree, "filed.json"), JSON.stringify(filedTask.intent));
+      const proofDir = (id: string) => crewmateCardPicturesDir(h.paths, id);
+      h.tasks.delivery.readOutcomeEvidenceWith((id, item) =>
+        keptValidationEvidenceAvailable(item, proofDir(id), id),
+      );
+      const run = await keepValidationEvidence(
+        {
+          kind: "run",
+          id: "filed-guard",
+          head,
+          scenarioRevision: 1,
+          completion: "complete",
+          verdict: "go",
+          reason: "The guard is recorded on the filed task.",
+          observations: [
+            {
+              scenario: scenario.id,
+              result: "pass",
+              actual: GUARD.goal,
+              live: true,
+              evidence: ["filed"],
+              standIns: [],
+              unproven: [],
+              attempted: [],
+            },
+          ],
+          evidence: [{ id: "filed", path: "filed.json", description: "Filed task intent" }],
+        },
+        { taskId, worktree, dir },
+      );
+      h.tasks.delivery.recordLiveValidation(taskId, run, { head });
+      expect(outcomes()?.items[0]).toMatchObject({
+        status: "observed",
+        checks: [
+          {
+            evidence: [
+              {
+                id: "filed",
+                taskId,
+                runRevision: 1,
+                available: true,
+              },
+            ],
+          },
+        ],
+      });
+      h.tasks.delivery.recordLiveValidation(
+        taskId,
+        {
+          kind: "review",
+          head,
+          revision: 1,
+          code: "clear",
+          coverage: "complete",
+          coverageReason: "The filed intent was read.",
+          effects: [],
+          omitted: [],
+          verdict: "go",
+          reason: "The kept intent shows the guard.",
+        },
+        {
+          head,
+          reviewer: "fixture-reviewer",
+          assignment: { head, revision: 1, scenarioRevision: 1, effects: [] },
+        },
+      );
+      expect(outcomes()?.items[0]?.status).toBe("verified");
+      const takeover = seedTask(h.tasks, {
+        id: "outcome-takeover",
+        title: "Take over the sign-in guard",
+        status: "idle",
+        ...(filedTask.intent ? { intent: filedTask.intent } : {}),
+      });
+      h.tasks.graph.link(taskId, takeover.id, "replaced-by", "firstmate");
+      const replacementOutcomes = () => {
+        const replacement = h.tasks.get(takeover.id);
+        if (!replacement) throw new Error("Expected the takeover task");
+        return h.tasks.delivery.outcomes(replacement);
+      };
+      expect(replacementOutcomes()?.items[0]).toMatchObject({
+        id: "guard-unverified",
+        status: "not-tested",
+      });
+      seedDelivery(h.tasks, taskId, { reviewVerdict: "pass", reviewSha: head });
+      expect(
+        carryTakenOverReview({ tasks: h.tasks, taskId: takeover.id, head, proofDir }),
+      ).toMatchObject({ proof: true });
+      expect(replacementOutcomes()?.items[0]).toMatchObject({
+        status: "verified",
+        checks: [
+          {
+            evidence: [
+              {
+                id: "filed",
+                taskId: takeover.id,
+                runRevision: 1,
+                available: true,
+              },
+            ],
+          },
+        ],
+      });
+      h.supervisor.cards.addMessage(
+        h.plan.id,
+        "captain",
+        "Use wide presentation instead.",
+        undefined,
+        choice("wide"),
+      );
+      expect(outcomes()?.sourceToken).not.toBe(first?.sourceToken);
+      expect(outcomes()?.items[0]).toMatchObject({
+        status: "stale",
+        checks: [{ evidence: [{ runRevision: 1 }] }],
+      });
+      expect(() =>
+        h.tasks.delivery.recordLiveValidation(
+          taskId,
+          {
+            ...plan,
+            previousRevision: 1,
+            outcomeLinks: [link],
+          },
+          { head },
+        ),
+      ).toThrow(/stale source token/);
+      const corrected = outcomes();
+      if (!corrected) throw new Error("Expected the corrected source token");
+      h.tasks.delivery.recordLiveValidation(
+        taskId,
+        {
+          ...plan,
+          previousRevision: 1,
+          outcomeLinks: [{ ...link, sourceToken: corrected.sourceToken }],
+        },
+        { head },
+      );
+      h.tasks.delivery.recordLiveValidation(
+        taskId,
+        {
+          kind: "run",
+          id: "rebound-guard",
+          head,
+          scenarioRevision: 2,
+          completion: "complete",
+          verdict: "go",
+          reason: "Carry the unchanged scenario from the earlier plan revision.",
+          observations: [{ scenario: scenario.id, carriedFrom: 1 }],
+          evidence: [],
+        },
+        { head },
+      );
+      expect(outcomes()?.items[0]).toMatchObject({
+        status: "stale",
+        checks: [{ evidence: [{ taskId, runRevision: 1 }] }],
+      });
     });
 
     it("treats a drag to Queued as its Start", async () => {

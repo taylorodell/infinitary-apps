@@ -328,7 +328,7 @@ export function reportToolFor(mode?: AppToolWordsMode) {
       validation: Type.Optional(
         Type.Unsafe<LiveValidationInput>({
           type: "object",
-          description: `Typed validation facts, kept at every care; only a Careful merge waits on them; its brief gives the rules. Before writing one, read its JSON Schema, validation-shape.json in the careful-change skill. Requests grant nothing; approval needs the captain's click on the ${appTool("emit_card", mode)}.validation_request card, or a check request's allowance naming an Already allowed yes: its card id, or standing for an override.`,
+          description: `Typed validation facts, kept at every care; only a Careful merge waits on them; its brief gives the rules. A change part can link declared outcomes in a plan record using the current sourceToken from its keyed task read. Before writing one, read its JSON Schema, validation-shape.json in the careful-change skill. Requests grant nothing; approval needs the captain's click on the ${appTool("emit_card", mode)}.validation_request card, or a check request's allowance naming an Already allowed yes: its card id, or standing for an override.`,
         }),
       ),
       text: Type.String({

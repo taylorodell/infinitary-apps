@@ -154,6 +154,26 @@ function keptPath(path: string): string {
   }
 }
 
+export function keptValidationEvidenceAvailable(
+  item: ValidationEvidence,
+  dir: string,
+  taskId: string,
+): boolean {
+  try {
+    const home = realpathSync(dir);
+    for (const file of [item.file, ...(item.posterFile ? [item.posterFile] : [])]) {
+      if (basename(file) !== file || !file.startsWith(`${taskId}-`)) return false;
+      const path = realpathSync(join(home, file));
+      if (dirname(path) !== home) return false;
+      const info = statSync(path);
+      if (!info.isFile() || (file === item.file && info.size !== item.bytes)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The last send boundary is synchronous: it must not yield between its guard and dispatch. */
 export function verifyKeptValidationEvidenceSync(
   evidence: ValidationEvidence[],

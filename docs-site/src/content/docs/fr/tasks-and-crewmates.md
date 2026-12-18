@@ -163,6 +163,9 @@ Il compte aussi le travail ouvert sous une partie terminée, comme les réalisat
 Quand vous approuvez un plan de deux parties ou plus qui ne se trouve sous aucune autre tâche, ses parties sont classées sous le plan lui-même.
 Le plan reste fermé comme répondu, et l’épingler garde ses parties ouvertes ensemble sous lui dans **Épinglées**.
 
+Si le plan déclare des résultats pour cette partie, ouvrez **Infos → Plus → Résultats** pour voir les engagements, les vérifications liées et les preuves conservées.
+Une observation en direct n’est vérifiée que lorsqu’un examen indépendant accepte la preuve pour la version actuelle.
+
 ## Étiquettes {#tags}
 
 Une tâche peut porter une ou plusieurs des étiquettes de son projet, comme bogue ou fonctionnalité.

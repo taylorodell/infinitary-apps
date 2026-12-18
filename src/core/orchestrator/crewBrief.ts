@@ -618,6 +618,10 @@ export class CrewBrief {
         basis && record?.shape?.kind === "review"
           ? this.options.tasks.get(basis.taskId ?? "")
           : undefined;
+      const outcomeTask = reviewed ?? record;
+      const outcomes = outcomeTask && this.options.tasks.delivery.outcomes(outcomeTask);
+      if (outcomes)
+        sections.push([`Declared plan outcomes (private task facts): ${JSON.stringify(outcomes)}`]);
       const plan = basisFacts(this.options, this.host.cards, reviewed);
       if (reviewed && plan)
         sections.push([

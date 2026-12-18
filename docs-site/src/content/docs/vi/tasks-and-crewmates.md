@@ -163,6 +163,9 @@ Nó cũng đếm công việc đang mở dưới một phần đã xong, chẳng
 Khi bạn duyệt một kế hoạch có hai phần trở lên và không nằm dưới tác vụ nào khác, các phần của nó được tạo dưới chính kế hoạch đó.
 Kế hoạch vẫn đóng ở trạng thái đã trả lời, và việc ghim nó giữ các phần còn mở của nó cùng nhau bên dưới nó trong **Đã ghim**.
 
+Nếu kế hoạch nêu kết quả cho phần này, mở **Thông tin → Thêm → Kết quả** để xem cam kết, bước kiểm tra đã liên kết và bằng chứng đã lưu.
+Quan sát trực tiếp chỉ được xác minh khi đánh giá độc lập chấp nhận bằng chứng cho phiên bản hiện tại.
+
 ## Nhãn {#tags}
 
 Một tác vụ có thể mang bất kỳ nhãn nào của dự án, chẳng hạn bug hoặc feature.

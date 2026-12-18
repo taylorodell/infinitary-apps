@@ -165,6 +165,10 @@ export function recordValidation(
     allowances?: readonly (ValidationAllowance & Pick<CaptainAllowance, "words">)[];
     /** The task's project and branch now, which a publication approval is tied to. */
     publication?: BranchPublication;
+    outcomeLinkRefusal?: (
+      links: NonNullable<Extract<KeptValidationInput, { kind: "plan" }>["outcomeLinks"]>,
+      scenarios: readonly ValidationScenario[],
+    ) => string | undefined;
   },
 ): LiveValidation {
   const state = structuredClone(previous ?? emptyValidation());
@@ -195,6 +199,14 @@ export function recordValidation(
         );
       if (new Set(input.scenarios.map((item) => item.id)).size !== input.scenarios.length)
         fail("Scenario identities must be unique.");
+      if (input.outcomeLinks?.length) {
+        const refusal =
+          context.outcomeLinkRefusal?.(input.outcomeLinks, input.scenarios) ??
+          (context.outcomeLinkRefusal
+            ? undefined
+            : "Read the task's declared outcomes before linking checks.");
+        if (refusal) fail(refusal);
+      }
       // INF-1824: an accepted gap lasts while its check is on the list.
       for (const permission of state.permissions) {
         if (permission.state !== "approved" || permission.request.kind !== "gap") continue;
@@ -209,6 +221,7 @@ export function recordValidation(
         revision: state.scenarioRevision,
         reason: input.reason,
         scenarios: input.scenarios,
+        ...(input.outcomeLinks ? { outcomeLinks: input.outcomeLinks } : {}),
         at: context.at,
       });
       break;

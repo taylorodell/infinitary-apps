@@ -163,6 +163,9 @@ Dabei zählt sie auch die offene Arbeit unter einem fertigen Teil mit, etwa die 
 Wenn du einen Plan mit zwei oder mehr Teilen freigibst, der unter keiner anderen Aufgabe steht, werden seine Teile unter dem Plan selbst abgelegt.
 Der Plan bleibt als beantwortet geschlossen, und wenn du ihn anheftest, bleiben seine offenen Teile unter ihm in **Angeheftet** zusammen.
 
+Wenn der Plan Ergebnisse für diesen Teil angibt, findest du unter **Info → Mehr → Ergebnisse** die Zusagen, verknüpften Prüfungen und gespeicherten Nachweise.
+Eine Live-Beobachtung gilt erst als verifiziert, wenn eine unabhängige Prüfung den Nachweis für die aktuelle Version akzeptiert.
+
 ## Tags {#tags}
 
 Eine Aufgabe kann beliebige Tags ihres Projekts tragen, etwa Fehler oder Funktion.

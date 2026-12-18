@@ -2,6 +2,7 @@ import { mergeEffectOf } from "@shared/cards";
 import { cardWords } from "@shared/cardWords";
 import { decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import { deliveryFactsOf } from "@shared/deliveryFacts";
+import type { ValidationEvidence } from "@shared/liveValidation";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
 import { providerLabel, slotSchema } from "@shared/modelSlots";
 import { personalReadOf } from "@shared/personalSet";
@@ -196,6 +197,29 @@ export function taskDetailOf(
   if (proof && options.validationEvidence) {
     for (const row of proof.rows) row.evidence = options.validationEvidence(id, row.evidence);
   }
+  const outcomes = tasks.delivery.outcomes(record);
+  const outcomeFiles = new Map<string, ValidationEvidence>();
+  for (const item of outcomes?.items ?? []) {
+    for (const check of item.checks) {
+      for (const ref of check.evidence) {
+        if (!ref.available || ref.taskId !== record.id) continue;
+        const key = `${ref.runRevision}:${ref.id}`;
+        if (outcomeFiles.has(key)) continue;
+        const evidence = record.delivery?.liveValidation?.runs
+          .find(({ revision }) => revision === ref.runRevision)
+          ?.evidence.find(({ id }) => id === ref.id);
+        if (evidence) outcomeFiles.set(key, evidence);
+      }
+    }
+  }
+  const files = [...outcomeFiles.values()];
+  const viewedFiles = options.validationEvidence?.(id, files) ?? files;
+  const outcomeEvidence = Object.fromEntries(
+    [...outcomeFiles.keys()].flatMap((key, index) => {
+      const file = viewedFiles[index];
+      return file ? [[key, file] as const] : [];
+    }),
+  );
   // Every pull request on the task, from the changes its record keeps,
   // listed only on the record's read (INF-2490).
   const pullRequests = taskPullRequestsOf(tasks.changesFor(id), finishingChange(options, record));
@@ -218,6 +242,7 @@ export function taskDetailOf(
     ...(partsUnderFinished.length > 0 ? { partsUnderFinished } : {}),
     intent: record.intent,
     liveValidation: proof,
+    ...(outcomes ? { outcomes, outcomeEvidence } : {}),
     // The rigor the host derived at dispatch (delivery rigor phase 2), off
     // the shape it was stamped on; null on a row dispatched before it.
     policies: effectiveTaskPolicies(

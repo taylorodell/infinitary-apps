@@ -1,6 +1,6 @@
 import { cardAnswerLines, replyWithSettings } from "@shared/cardAnswerLines";
 import { cardPictureFiles } from "@shared/cardPictures";
-import { type CardAnswer, cardAnswersSchema, cardMessageText } from "@shared/cards";
+import { type CardAnswer, cardMessageText } from "@shared/cards";
 import { type ContributionRoute, contributesUpstream } from "@shared/contributions";
 import { softHoldWords } from "@shared/holds";
 import { deliveryForRecord, opensPullRequest, ownsBatches, type RepoView } from "@shared/repos";
@@ -17,6 +17,7 @@ import { CLASSIFY_TIMEOUT_MS } from "../routing/decisionKindClassifier";
 import { KIND_SOURCE, type KindInput, resolveKind } from "../routing/kindClassifier";
 import { escalationFloor } from "../routing/policy";
 import type { TaskRecord } from "../storage/taskRecords";
+import { currentPlanAnswers } from "../tasks/taskOutcomes";
 import { elsewhereWords, MERGE_FROM_BESIDE_BRANCH_FROM } from "../tasks/taskRelationships";
 import { resultSchemaRefusal } from "../tasks/taskResult";
 import type { TaskService } from "../tasks/taskService";
@@ -514,20 +515,9 @@ export function sourceFacts(
   const choice = offer?.actions.find((entry) => entry.id === resolution?.action)?.label;
   // Current submissions on that card (actions or replies) supersede
   // legacy resolution-only answers, including Firstmate-authored replies.
-  const submitted = card
-    ? options.cardStore
-        .observations(card.id)
-        .filter(
-          (event) =>
-            (event.kind === "action" || event.kind === "message_ref") && event.actor === "captain",
-        )
-        .map((event) =>
-          cardAnswersSchema.safeParse((event.payload as { answers?: unknown }).answers),
-        )
-        .filter((parsed) => parsed.success)
-        .at(-1)
+  const latest = card
+    ? currentPlanAnswers(options.cardStore, card.id, resolution?.answers)
     : undefined;
-  const latest = submitted?.success ? submitted.data : resolution?.answers;
   const answers = latest ? cardAnswerLines(authorWords(latest)) : undefined;
   // What the captain's field sent with the closing choice (`choice-attachments.md`):
   // its notes and files as words here, its pictures among the brief's own.

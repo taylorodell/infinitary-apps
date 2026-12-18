@@ -6,6 +6,7 @@ import { decisionCardsSchema } from "./decisionCards";
 import { recordDeliveryFactSchema } from "./deliveryFacts";
 import { computerReachSchema } from "./devices";
 import { saidPartSchema, saidSchema } from "./i18n/said";
+import { validationEvidenceSchema } from "./liveValidation";
 import { liveValidationSummarySchema } from "./liveValidationSummary";
 import { modelChoiceSchema } from "./modelChoice";
 import { modelReasonSchema } from "./modelReason";
@@ -22,6 +23,7 @@ import { deliverableSchema } from "./routingPolicy";
 import { projectTagViewSchema, taskTagViewSchema } from "./tags";
 import { taskBrowserFactSchema } from "./taskBrowser";
 import { taskCardHoldsShape } from "./taskFiles";
+import { taskOutcomesSchema } from "./taskOutcomes";
 import { taskPlanSchema } from "./taskPlan";
 import { effectiveTaskPoliciesSchema, taskRunsOnSchema } from "./taskPolicies";
 import { taskTimeSchema } from "./taskTime";
@@ -955,6 +957,8 @@ const taskDetailObject = taskViewSchema.extend({
    */
   partsUnderFinished: z.array(taskViewSchema).optional(),
   liveValidation: liveValidationSummarySchema.optional(),
+  outcomes: taskOutcomesSchema.optional(),
+  outcomeEvidence: z.record(z.string(), validationEvidenceSchema).optional(),
   /** Current policies, separate from dispatch and published delivery history. */
   policies: effectiveTaskPoliciesSchema.nullable().optional(),
   /**

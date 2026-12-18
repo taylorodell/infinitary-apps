@@ -72,6 +72,31 @@
               "boundary"
             ]
           }
+        },
+        "outcomeLinks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "outcomeId": {
+                "type": "string"
+              },
+              "sourceToken": {
+                "type": "string"
+              },
+              "scenarioIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "outcomeId",
+              "sourceToken",
+              "scenarioIds"
+            ]
+          }
         }
       },
       "required": [

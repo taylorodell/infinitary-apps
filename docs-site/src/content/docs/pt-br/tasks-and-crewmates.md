@@ -163,6 +163,9 @@ Ele também conta o trabalho aberto sob uma parte concluída, como as construç�
 Quando você aprova um plano de duas ou mais partes que não está sob nenhuma outra tarefa, as partes dele são registradas sob o próprio plano.
 O plano continua encerrado como respondido, e fixá-lo mantém as partes abertas dele juntas sob ele em **Fixadas**.
 
+Se o plano declarar resultados para esta parte, abra **Informações → Mais → Resultados** para ver os compromissos, as verificações vinculadas e as evidências guardadas.
+Uma observação ao vivo só é verificada quando uma revisão independente aceita a evidência para a versão atual.
+
 ## Etiquetas {#tags}
 
 Uma tarefa pode levar qualquer uma das etiquetas do projeto dela, como bug ou recurso.

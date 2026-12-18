@@ -130,6 +130,9 @@ It also counts the open work under a finished part, such as the builds of a plan
 When you approve a plan of two or more parts that sits under no other task, its parts are filed under the plan itself.
 The plan stays closed as answered, and pinning it keeps its open parts together under it in **Pinned**.
 
+If the plan declares outcomes for this part, open **Info → More → Outcomes** to see the promises, linked checks, and kept evidence.
+A check observed live is not verified until independent review accepts that proof for the current version.
+
 ## Tags
 
 A task can carry any of its project's tags, such as bug or feature.
