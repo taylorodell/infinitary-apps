@@ -201,13 +201,18 @@ async function servedBrief(needle: string): Promise<string> {
   return JSON.stringify(JSON.parse(find() as string));
 }
 
-/**
- * The card a served brief hands over as a file (FI3-700), read the way the
- * crewmate opens it. The brief is the served request's JSON text, so its
- * line breaks are escaped.
- */
+/** Decode the request before reading the path so JSON escapes do not cut off Windows paths. */
 function handedCard(brief: string): { file: string; body: string } {
-  const file = /open it to read the card:\\n- ([^"\\]+)/.exec(brief)?.[1];
+  const request: { messages: { content: string | { text?: string }[] }[] } = JSON.parse(brief);
+  const file = request.messages
+    .flatMap(({ content }) => (typeof content === "string" ? [content] : content))
+    .map(
+      (block) =>
+        /open it to read the card:\n- ([^\r\n]+)/.exec(
+          typeof block === "string" ? block : (block.text ?? ""),
+        )?.[1],
+    )
+    .find((path) => path !== undefined);
   if (!file) throw new Error("the served brief names no card file");
   return { file, body: readFileSync(file, "utf8") };
 }
