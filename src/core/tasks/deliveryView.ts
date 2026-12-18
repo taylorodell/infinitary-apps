@@ -8,7 +8,8 @@ import type { TaskDelivery } from "../storage/taskRecords";
  * of 7,376 tasks - and every view that shows them reads them another way:
  * a task's record draws its validation from `liveValidation` on its own
  * read (`liveValidationSummary`), and a change's story rides its merge card.
- * The private closure snapshot is served through Details' policies.
+ * The private closure snapshot is served through Details' policies. Plan
+ * offers and archived outcomes belong to dedicated reads, not shared rows.
  */
 export function deliveryViewOf(
   delivery: TaskDelivery | null | undefined,
@@ -18,6 +19,8 @@ export function deliveryViewOf(
     presentation: _presentation,
     presentations: _presentations,
     liveValidation: _liveValidation,
+    requiredActionOffer: _requiredActionOffer,
+    archivedOutcomes: _archivedOutcomes,
     ciRepair: _ciRepair,
     closedPolicies: _closedPolicies,
     ...view

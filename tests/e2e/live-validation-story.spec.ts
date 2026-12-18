@@ -138,7 +138,27 @@ test("a saved story shows its recorded scenarios and opens their kept evidence",
       assignment: { head, revision: 1, scenarioRevision: 1, effects: [] },
     },
   );
-  seedDelivery(tasks, id, { headSha: head, validationHead: head });
+  const privateExcerpt = "Keep the preview-only annotation out of the saved reading.";
+  const privateSource = "private-preview-reading-source";
+  seedDelivery(tasks, id, {
+    headSha: head,
+    validationHead: head,
+    archivedOutcomes: {
+      source: { taskId: id, key: tasks.get(id)!.key, cardId: "reading-plan", partId: "reading" },
+      sourceToken: privateSource,
+      filingConflict: false,
+      items: [
+        {
+          id: "private-reading",
+          goalQuote: privateExcerpt,
+          needsReconciliation: false,
+          checks: [],
+        },
+      ],
+      bindings: [],
+    },
+  });
+  expect(tasks.get(id)?.delivery?.archivedOutcomes?.items[0]?.goalQuote).toBe(privateExcerpt);
   const presentations = new ChangePresentations({
     tasks,
     mediaDir: () => media,
@@ -177,6 +197,8 @@ test("a saved story shows its recorded scenarios and opens their kept evidence",
     expect(description).toContain("Passed live");
     expect(description).toContain("1 of 1 scenarios driven live in the product");
     expect(description).not.toContain(transcript);
+    expect(description).not.toContain(privateExcerpt);
+    expect(description).not.toContain(privateSource);
     const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
     if (evidence) writeFileSync(join(evidence, `${host}-validation.md`), description);
   }

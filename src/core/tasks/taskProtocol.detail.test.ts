@@ -12,6 +12,7 @@ import { DecisionStore } from "../storage/decisionStore";
 import { seedTask } from "./seedTask";
 import { exportTaskRecords, parseTaskExport } from "./taskExport";
 import { recentFeed, SETTLE_FOLD } from "./taskFeed";
+import { queryTasks } from "./taskQuery";
 import { TIMELINE_CAP } from "./timelineCompaction";
 
 /**
@@ -493,6 +494,89 @@ describe("the task protocol (task-system P3)", () => {
     expect(alone.waits?.map((wait) => wait.kind)).toContain("backlog");
     f.protocol.dispose();
     f.db.close();
+  });
+
+  it("keeps INA-320 private plan declarations and archive facts off the task board", () => {
+    const { db, tasks, protocol } = taskProtocolFixture();
+    try {
+      tasks.create({
+        id: "plan",
+        title: "Plan the sign-in guard",
+        prompt: "Plan the sign-in guard",
+        repoId: "r1",
+      });
+      const offerQuote = "Keep the preview-only entry out of the menu.";
+      const filedQuote = "Keep the approved private entry out of the menu.";
+      const part = {
+        id: "guard",
+        title: "Add a sign-in guard",
+        kind: "implement" as const,
+        needs: [],
+      };
+      const offerPart = {
+        ...part,
+        goal: offerQuote,
+        outcomes: [{ id: "guard-entry", goalQuote: offerQuote }],
+      };
+      const filedPart = {
+        ...part,
+        goal: filedQuote,
+        outcomes: [{ id: "guard-entry", goalQuote: filedQuote }],
+      };
+      const offer = {
+        cardId: "plan-card",
+        offerId: "plan-offer",
+        actions: [],
+        chain: {
+          parts: [offerPart],
+          stepNeeds: {},
+          filed: { at: 1, tasks: {}, changes: [], parts: [filedPart] },
+        },
+      };
+      const archive = {
+        source: { taskId: "plan", key: "SCR-1", cardId: "plan-card", partId: "guard" },
+        sourceToken: "private-archived-source",
+        filingConflict: false,
+        items: [
+          { id: "guard-entry", goalQuote: filedQuote, needsReconciliation: false, checks: [] },
+        ],
+        bindings: [],
+      };
+      seedDelivery(tasks, "plan", {
+        mode: "direct-pr",
+        prNumber: 88,
+        requiredActionOffer: offer,
+        archivedOutcomes: archive,
+      });
+
+      const row = protocol.board().tasks.find(({ id }) => id === "plan");
+      expect(row?.delivery).toMatchObject({ mode: "direct-pr", prNumber: 88 });
+      const wire = JSON.stringify(row);
+      for (const marker of [offerQuote, filedQuote, archive.sourceToken])
+        expect(wire).not.toContain(marker);
+      expect(tasks.get("plan")?.delivery?.requiredActionOffer).toEqual(offer);
+      expect(tasks.get("plan")?.delivery?.archivedOutcomes).toEqual(archive);
+
+      const imported = taskProtocolFixture();
+      try {
+        imported.tasks.archive.importRecords(parseTaskExport(exportTaskRecords(tasks)));
+        const archivedRow = imported.protocol.board().tasks.find(({ id }) => id === "plan");
+        expect(archivedRow?.title).toBe("Plan the sign-in guard");
+        expect(archivedRow?.delivery).not.toHaveProperty("archivedOutcomes");
+        expect(imported.tasks.get("plan")?.delivery?.archivedOutcomes).toEqual(archive);
+        const detail = imported.protocol.detail("plan");
+        expect(detail.outcomes?.items[0]?.goalQuote).toBe(filedQuote);
+        expect(queryTasks(imported.tasks, { key: detail.key }).rows[0]?.outcomes).toEqual(
+          detail.outcomes,
+        );
+      } finally {
+        imported.protocol.dispose();
+        imported.db.close();
+      }
+    } finally {
+      protocol.dispose();
+      db.close();
+    }
   });
 
   // INF-3908 (INF-3896's piece 2): on the captain's record these three made
