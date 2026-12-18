@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-platform-reader",
+      "reason": "Only the repository’s platform ownership lint rule and its regression coverage change."
+    }
+  ]
+}
