@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-e2e-contract-lint",
+      "reason": "Only the repository’s journey lint rules and their Windows test coverage change."
+    }
+  ]
+}

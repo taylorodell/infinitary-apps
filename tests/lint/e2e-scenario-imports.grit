@@ -13,8 +13,8 @@ or {
   `import($source)`
 } where {
   $source <: r"[\"'`](?:\./|(?:\.\./)+)(?:e2e/)?scenarios/[^\"'`]*[\"'`]",
-  $filename <: r".*tests/e2e/.*",
+  $filename <: r".*tests[/\\]e2e[/\\].*",
   not $filename <: r".*\.spec\.ts",
-  not $filename <: r".*tests/e2e/scenarios/.*",
+  not $filename <: r".*tests[/\\]e2e[/\\]scenarios[/\\].*",
   register_diagnostic(span=$source, message="A scenario file is imported only by a journey that names it or by another scenario: a shared helper that imports one puts it under every journey, so an edit to it runs them all. Import it in the spec and pass it to launchApp({ scenarios }) or startMockProvider({ scenarios }) (docs/testing.md, A journey's own scenarios).", severity="error")
 }

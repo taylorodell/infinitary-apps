@@ -13,7 +13,7 @@ or {
 } where {
   $literal <: includes "test-results",
   $literal <: r"(?s)[\"'`](?:\./)?test-results(?:[\"'`]|/.*)",
-  $filename <: r".*tests/e2e/.*",
-  not $filename <: r".*tests/e2e/runEvidence\.ts",
+  $filename <: r".*tests[/\\]e2e[/\\].*",
+  not $filename <: r".*tests[/\\]e2e[/\\]runEvidence\.ts",
   register_diagnostic(span=$literal, message="A fixed path in test-results/ is shared by every run of the working copy, so a second run overwrites this one's evidence. Save it with test.info().outputPath(name), in the run's own directory (docs/testing.md, \"Per-run e2e evidence\").", severity="error")
 }
