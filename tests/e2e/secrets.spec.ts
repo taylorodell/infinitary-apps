@@ -384,6 +384,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
   const entry = { ref: "website-staging", label: "Website deployment", environment: "Staging" };
   /** The held run below loops until this file exists; the finally writes it on any failure. */
   const release = join(cwd, "release");
+  const program = shName();
   const launched = await launchSecrets();
   const { app, page } = launched;
   const section = settingsSection(page, "secrets");
@@ -421,7 +422,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
         (await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view())
           .rules.length,
     );
-  const title = programTitle([entry], shName());
+  const title = programTitle([entry], program);
   const answer = async (card: string, label: string) => {
     // The shown card's frame, never one page-wide: the card answered just
     // before, with the same title, keeps its frame drawn while it leaves, and
@@ -597,7 +598,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
       );
     const previewTitle = SECRET_APPROVAL_CARD_WORDS.titleProgram(
       [secretName([entry, preview], preview.ref)],
-      shName(),
+      program,
     );
     const long = await previewRun("preview-held", ["/bin/sh", held]);
     expect(long.state).toBe("waiting");
@@ -631,7 +632,7 @@ test("saved decisions are made on the approval card and removed from Settings", 
     await pressKey(review, "Enter");
     await expect(cardBody(page, previewTitle).locator("body")).toBeVisible();
     await expect(
-      shownCard(page, SECRET_APPROVAL_CARD_WORDS.titleProgram(["Old website preview"], shName())),
+      shownCard(page, SECRET_APPROVAL_CARD_WORDS.titleProgram(["Old website preview"], program)),
     ).toHaveCount(0);
     await answer(previewTitle, SECRETS_WORDS.deny);
     await expect.poll(() => state(renamed.request)).toEqual({ state: "denied", confirmations: 4 });

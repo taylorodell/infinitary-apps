@@ -180,7 +180,7 @@ describe("journeyGroup", () => {
 describe("fileArgument", () => {
   // devices.spec.ts ends installed-devices.spec.ts's name: a group holding the
   // one must not run the other.
-  // INA-295: loading the actual secrets spec on Windows must not need POSIX executables.
+  // Loading the actual secrets spec on Windows must not need POSIX executables.
   it.each(["devices.spec.ts", "secret-project.spec.ts"])(
     "selects exactly %s in Playwright's own listing",
     (file) => {
