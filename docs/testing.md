@@ -1525,6 +1525,7 @@ The journeys the chooser lists are not requested after the branch check: its `jo
 It runs on every push whose list has no earlier proof, and a crewmate requests those journeys by hand only to prove a version the push did not run.
 Before pushing, run `node scripts/affected-journeys.ts --request --base origin/main` from the committed head you intend to push.
 Its plain output keeps the CI file list on stdout and prints a local Mac command on stderr for each selected file with an `@mac-only` case.
+The chooser counts helper readers and decides which journeys to request from every match before `--json` limits the explanation to three matches per journey, plus any fallback, declaration or freeze reason.
 Run every new or edited `@mac-only` case locally on a Mac at that exact head, before pushing it, and record the head, selected files and result in the push report.
 The local command runs only the tagged cases in the named file; it does not replace CI's `mac_once` round of the edited file's other cases.
 Each other request goes once per task, at the final version, after the branch check's own jobs passed; the journey request's status stays failed until that request passes (below).
