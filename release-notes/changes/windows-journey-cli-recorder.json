@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-journey-cli-recorder",
+      "reason": "Only the journey grouping command's test fixture changes on Windows, not the app or the command."
+    }
+  ]
+}
