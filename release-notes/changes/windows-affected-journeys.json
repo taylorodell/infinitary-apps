@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-affected-journeys",
+      "reason": "Only the repository's journey selection on Windows changes, not the app."
+    }
+  ]
+}

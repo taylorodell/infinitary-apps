@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize, relative, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { editedScreenText, screenRanges } from "./screen-journeys.ts";
 import { callsMethod, changedMessages, PRELOAD } from "./window-messages.ts";
@@ -375,11 +375,11 @@ export function importsOf(
   for (const [, specifier] of source.matchAll(pattern)) {
     if (!specifier || !(specifier.startsWith(".") || (specifier.startsWith("@shared/") || specifier.startsWith("@core/")))) continue;
     const base = specifier.startsWith("@shared/")
-      ? join("src/shared", specifier.slice("@shared/".length))
+      ? posix.join("src/shared", specifier.slice("@shared/".length))
       : specifier.startsWith("@core/")
-        ? join("src/core", specifier.slice("@core/".length))
-        : normalize(join(dirname(file), specifier));
-    for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, "index.ts"), base]) {
+        ? posix.join("src/core", specifier.slice("@core/".length))
+        : posix.join(posix.dirname(file), specifier);
+    for (const candidate of [`${base}.ts`, `${base}.tsx`, posix.join(base, "index.ts"), base]) {
       if (exists(candidate) && /\.tsx?$/.test(candidate)) {
         found.push(candidate);
         break;
@@ -397,8 +397,8 @@ export function dataImportsOf(file: string, source: string): string[] {
   const found: string[] = [];
   for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
     const path = specifier?.replace(/\?.*$/, "") ?? "";
-    if (path.startsWith(".") && extname(path) && !/\.[cm]?[jt]sx?$/.test(path))
-      found.push(normalize(join(dirname(file), path)));
+    if (path.startsWith(".") && posix.extname(path) && !/\.[cm]?[jt]sx?$/.test(path))
+      found.push(posix.join(posix.dirname(file), path));
   }
   return found;
 }
@@ -1079,7 +1079,8 @@ export function affected(base: string, head: string, { tree = false } = {}): Rea
   const read = (file: string) => {
     if (!files.has(file)) {
       const path = join(ROOT, file);
-      files.set(file, existsSync(path) ? readFileSync(path, "utf8") : undefined);
+      // Git shows LF blobs; checkout CRLF would make every multiline helper export look edited.
+      files.set(file, existsSync(path) ? readFileSync(path, "utf8").replaceAll("\r\n", "\n") : undefined);
     }
     return files.get(file);
   };
@@ -1151,7 +1152,7 @@ async function main(): Promise<void> {
   } else if (args.includes("--json"))
     console.log(JSON.stringify(Object.fromEntries(files.map((file) => [file, reasons.get(file)])), null, 2));
   else {
-    for (const file of files) console.log(relative(".", file));
+    for (const file of files) console.log(file);
     // Stdout remains the file list for shell consumers; JSON stays machine-only.
     if (args.includes("--request"))
       for (const line of await localMacAdvice(files, base)) console.error(line);
