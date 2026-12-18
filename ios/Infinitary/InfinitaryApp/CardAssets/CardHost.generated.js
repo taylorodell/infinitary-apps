@@ -101766,6 +101766,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `More`;
   }
+  function recordLabelOutcomes() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `النتائج`;
+      case "de":
+        return `Ergebnisse`;
+      case "es":
+        return `Resultados`;
+      case "fr":
+        return `Résultats`;
+      case "ja":
+        return `成果`;
+      case "ko":
+        return `결과`;
+      case "pt-BR":
+        return `Resultados`;
+      case "ru":
+        return `Результаты`;
+      case "vi":
+        return `Kết quả`;
+      case "zh-Hans":
+        return `成果`;
+      case "zh-Hant":
+        return `成果`;
+      case "en-XA":
+        return `[Öûţçöɱéš ~~~]`;
+      case "ar-XB":
+        return `‮Outcomes‬`;
+    }
+    return `Outcomes`;
+  }
   function recordLandsCare(input2) {
     const care = input2.care;
     switch (currentLanguage()) {
@@ -102846,6 +102877,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `knowledge ${count}`;
     }
   }
+  function recordMoreOutcomes() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `النتائج`;
+      case "de":
+        return `Ergebnisse`;
+      case "es":
+        return `resultados`;
+      case "fr":
+        return `résultats`;
+      case "ja":
+        return `成果`;
+      case "ko":
+        return `결과`;
+      case "pt-BR":
+        return `resultados`;
+      case "ru":
+        return `результаты`;
+      case "vi":
+        return `kết quả`;
+      case "zh-Hans":
+        return `成果`;
+      case "zh-Hant":
+        return `成果`;
+      case "en-XA":
+        return `[öûţçöɱéš ~~~]`;
+      case "ar-XB":
+        return `‮outcomes‬`;
+    }
+    return `outcomes`;
+  }
   function recordMoreValidation() {
     switch (currentLanguage()) {
       case "ar":
@@ -103001,6 +103063,350 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Open kept evidence‬`;
     }
     return `Open kept evidence`;
+  }
+  function recordOutcomeAcceptedGap() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `فجوة مقبولة`;
+      case "de":
+        return `Akzeptierte Prüflücke`;
+      case "es":
+        return `Carencia aceptada`;
+      case "fr":
+        return `Lacune acceptée`;
+      case "ja":
+        return `未確認箇所を承認済み`;
+      case "ko":
+        return `미검증 항목 수락됨`;
+      case "pt-BR":
+        return `Lacuna aceita`;
+      case "ru":
+        return `Пробел принят`;
+      case "vi":
+        return `Đã chấp nhận phần chưa kiểm chứng`;
+      case "zh-Hans":
+        return `已接受未验证项`;
+      case "zh-Hant":
+        return `已接受未驗證項目`;
+      case "en-XA":
+        return `[Åççéþţéð ĝáþ ~~~~]`;
+      case "ar-XB":
+        return `‮Accepted gap‬`;
+    }
+    return `Accepted gap`;
+  }
+  function recordOutcomeConflict() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تتعارض أحدث الاختيارات مع الجزء المسجّل. يلزم أن يوفّق المساعد الأول بينها.`;
+      case "de":
+        return `Die aktuellen Entscheidungen widersprechen dem angelegten Teil. Dein Erster Offizier muss sie abgleichen.`;
+      case "es":
+        return `Las decisiones más recientes contradicen la parte registrada. Tu primer oficial debe conciliarlas.`;
+      case "fr":
+        return `Les derniers choix contredisent la partie enregistrée. Votre second doit les concilier.`;
+      case "ja":
+        return `最新の選択が登録済みのパートと矛盾しています。一等航海士による調整が必要です。`;
+      case "ko":
+        return `최신 선택이 등록된 부분과 충돌합니다. 일등 항해사가 조정해야 합니다.`;
+      case "pt-BR":
+        return `As escolhas mais recentes entram em conflito com a parte registrada. Seu imediato precisa conciliá-las.`;
+      case "ru":
+        return `Последние решения противоречат зарегистрированной части. Первому помощнику нужно их согласовать.`;
+      case "vi":
+        return `Các lựa chọn mới nhất mâu thuẫn với phần đã ghi nhận. Thuyền phó cần đối chiếu lại.`;
+      case "zh-Hans":
+        return `最新选择与已登记的部分冲突。大副需要协调。`;
+      case "zh-Hant":
+        return `最新選擇與已登記的部分衝突。大副需要協調。`;
+      case "en-XA":
+        return `[Ţĥé ļáţéšţ çĥöîçéš çöñƒļîçţ ŵîţĥ ţĥé ƒîļéð þáŕţ. Ýöûŕ ƒîŕšţ ɱáţé ñééðš ţö ŕéçöñçîļé ţĥéɱ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The latest choices conflict with the filed part. Your first mate needs to reconcile them.‬`;
+    }
+    return `The latest choices conflict with the filed part. Your first mate needs to reconcile them.`;
+  }
+  function recordOutcomeEvidenceUnavailable(input2) {
+    const name = input2.name;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدليل المحفوظ غير متاح: ${name}`;
+      case "de":
+        return `Gespeicherter Nachweis nicht verfügbar: ${name}`;
+      case "es":
+        return `Prueba guardada no disponible: ${name}`;
+      case "fr":
+        return `Preuve conservée indisponible : ${name}`;
+      case "ja":
+        return `保存した証拠を利用できません：${name}`;
+      case "ko":
+        return `보관된 증거를 사용할 수 없음: ${name}`;
+      case "pt-BR":
+        return `Evidência guardada indisponível: ${name}`;
+      case "ru":
+        return `Сохранённое доказательство недоступно: ${name}`;
+      case "vi":
+        return `Không thể mở bằng chứng đã lưu: ${name}`;
+      case "zh-Hans":
+        return `无法查看已保留的证据：${name}`;
+      case "zh-Hant":
+        return `無法查看已保留的證據：${name}`;
+      case "en-XA":
+        return `[Ķéþţ éṽîðéñçé ûñáṽáîļáƀļé: ${name} ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Kept evidence unavailable: ‬${name}`;
+    }
+    return `Kept evidence unavailable: ${name}`;
+  }
+  function recordOutcomeFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `فشل`;
+      case "de":
+        return `Fehlgeschlagen`;
+      case "es":
+        return `Falló`;
+      case "fr":
+        return `Échec`;
+      case "ja":
+        return `失敗`;
+      case "ko":
+        return `실패`;
+      case "pt-BR":
+        return `Falhou`;
+      case "ru":
+        return `Проверка не пройдена`;
+      case "vi":
+        return `Thất bại`;
+      case "zh-Hans":
+        return `失败`;
+      case "zh-Hant":
+        return `失敗`;
+      case "en-XA":
+        return `[Ƒáîļéð ~~]`;
+      case "ar-XB":
+        return `‮Failed‬`;
+    }
+    return `Failed`;
+  }
+  function recordOutcomeNoCheck() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يُربط أي تحقق مطلوب.`;
+      case "de":
+        return `Keine erforderliche Prüfung ist verknüpft.`;
+      case "es":
+        return `No hay ninguna comprobación obligatoria vinculada.`;
+      case "fr":
+        return `Aucune vérification obligatoire n’est liée.`;
+      case "ja":
+        return `必須の確認項目がリンクされていません。`;
+      case "ko":
+        return `연결된 필수 확인 항목이 없습니다.`;
+      case "pt-BR":
+        return `Nenhuma verificação obrigatória está vinculada.`;
+      case "ru":
+        return `Обязательная проверка не привязана.`;
+      case "vi":
+        return `Chưa liên kết bước kiểm tra bắt buộc nào.`;
+      case "zh-Hans":
+        return `未关联任何必需检查。`;
+      case "zh-Hant":
+        return `未連結任何必要檢查。`;
+      case "en-XA":
+        return `[Ñö ŕéǫûîŕéð çĥéçķ îš ļîñķéð. ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮No required check is linked.‬`;
+    }
+    return `No required check is linked.`;
+  }
+  function recordOutcomeNotTested() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يُختبر`;
+      case "de":
+        return `Nicht getestet`;
+      case "es":
+        return `Sin probar`;
+      case "fr":
+        return `Non testé`;
+      case "ja":
+        return `未テスト`;
+      case "ko":
+        return `테스트하지 않음`;
+      case "pt-BR":
+        return `Não testado`;
+      case "ru":
+        return `Не проверено`;
+      case "vi":
+        return `Chưa kiểm thử`;
+      case "zh-Hans":
+        return `未测试`;
+      case "zh-Hant":
+        return `未測試`;
+      case "en-XA":
+        return `[Ñöţ ţéšţéð ~~~~]`;
+      case "ar-XB":
+        return `‮Not tested‬`;
+    }
+    return `Not tested`;
+  }
+  function recordOutcomeObserved() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لوحظ مباشرةً`;
+      case "de":
+        return `Live beobachtet`;
+      case "es":
+        return `Observado en vivo`;
+      case "fr":
+        return `Observé en direct`;
+      case "ja":
+        return `実動作で確認`;
+      case "ko":
+        return `실제 동작에서 관찰됨`;
+      case "pt-BR":
+        return `Observado ao vivo`;
+      case "ru":
+        return `Наблюдалось в работе`;
+      case "vi":
+        return `Đã quan sát trực tiếp`;
+      case "zh-Hans":
+        return `已在实际运行中观察`;
+      case "zh-Hant":
+        return `已在實際執行中觀察`;
+      case "en-XA":
+        return `[Öƀšéŕṽéð ļîṽé ~~~~~]`;
+      case "ar-XB":
+        return `‮Observed live‬`;
+    }
+    return `Observed live`;
+  }
+  function recordOutcomeReconcile() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يعد هذا المقتطف يحدد موضعًا واحدًا في الهدف الحالي.`;
+      case "de":
+        return `Dieser Ausschnitt ist im aktuellen Ziel nicht mehr eindeutig.`;
+      case "es":
+        return `Este fragmento ya no identifica un lugar único en el objetivo actual.`;
+      case "fr":
+        return `Cet extrait ne désigne plus un passage unique de l’objectif actuel.`;
+      case "ja":
+        return `この引用は現在の目標の一箇所を特定できなくなりました。`;
+      case "ko":
+        return `이 인용문은 더 이상 현재 목표의 한 위치를 특정하지 못합니다.`;
+      case "pt-BR":
+        return `Este trecho não identifica mais uma passagem única no objetivo atual.`;
+      case "ru":
+        return `Этот фрагмент больше не определяет однозначное место в текущей цели.`;
+      case "vi":
+        return `Trích đoạn này không còn xác định được một vị trí duy nhất trong mục tiêu hiện tại.`;
+      case "zh-Hans":
+        return `这段引文已无法在当前目标中唯一定位。`;
+      case "zh-Hant":
+        return `這段引文已無法在目前的目標中唯一定位。`;
+      case "en-XA":
+        return `[Ţĥîš éẋçéŕþţ ñö ļöñĝéŕ îðéñţîƒîéš öñé þļáçé îñ ţĥé çûŕŕéñţ ĝöáļ. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This excerpt no longer identifies one place in the current goal.‬`;
+    }
+    return `This excerpt no longer identifies one place in the current goal.`;
+  }
+  function recordOutcomeSource(input2) {
+    const key = input2.key;
+    const part = input2.part;
+    switch (currentLanguage()) {
+      case "ar":
+        return `الخطة ${key} · الجزء ${part}`;
+      case "de":
+        return `Plan ${key} · Teil ${part}`;
+      case "es":
+        return `Plan ${key} · Parte ${part}`;
+      case "fr":
+        return `Plan ${key} · Partie ${part}`;
+      case "ja":
+        return `計画 ${key} · パート ${part}`;
+      case "ko":
+        return `계획 ${key} · 부분 ${part}`;
+      case "pt-BR":
+        return `Plano ${key} · Parte ${part}`;
+      case "ru":
+        return `План ${key} · Часть ${part}`;
+      case "vi":
+        return `Kế hoạch ${key} · Phần ${part}`;
+      case "zh-Hans":
+        return `计划 ${key} · 部分 ${part}`;
+      case "zh-Hant":
+        return `計畫 ${key} · 部分 ${part}`;
+      case "en-XA":
+        return `[Þļáñ ${key} · Þáŕţ ${part} ~~~~~]`;
+      case "ar-XB":
+        return `‮Plan ‬${key}‮ · Part ‬${part}`;
+    }
+    return `Plan ${key} · Part ${part}`;
+  }
+  function recordOutcomeStale() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج إلى إعادة التحقق`;
+      case "de":
+        return `Erneut prüfen`;
+      case "es":
+        return `Requiere otra comprobación`;
+      case "fr":
+        return `À revérifier`;
+      case "ja":
+        return `再確認が必要`;
+      case "ko":
+        return `재확인 필요`;
+      case "pt-BR":
+        return `Precisa de nova verificação`;
+      case "ru":
+        return `Нужна повторная проверка`;
+      case "vi":
+        return `Cần kiểm tra lại`;
+      case "zh-Hans":
+        return `需要重新检查`;
+      case "zh-Hant":
+        return `需要重新檢查`;
+      case "en-XA":
+        return `[Ñééðš ŕéçĥéçķ ~~~~~]`;
+      case "ar-XB":
+        return `‮Needs recheck‬`;
+    }
+    return `Needs recheck`;
+  }
+  function recordOutcomeVerified() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تم التحقق`;
+      case "de":
+        return `Verifiziert`;
+      case "es":
+        return `Verificado`;
+      case "fr":
+        return `Vérifié`;
+      case "ja":
+        return `検証済み`;
+      case "ko":
+        return `검증됨`;
+      case "pt-BR":
+        return `Verificado`;
+      case "ru":
+        return `Подтверждено`;
+      case "vi":
+        return `Đã xác minh`;
+      case "zh-Hans":
+        return `已验证`;
+      case "zh-Hant":
+        return `已驗證`;
+      case "en-XA":
+        return `[Ṽéŕîƒîéð ~~~]`;
+      case "ar-XB":
+        return `‮Verified‬`;
+    }
+    return `Verified`;
   }
   function recordPartsClosedFold(input2) {
     const count = formatNumber(input2.count);
@@ -221892,6 +222298,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     recordLabelKnowledgeUsed,
     recordLabelLiveValidation,
     recordLabelMore,
+    recordLabelOutcomes,
     recordLandsCare,
     recordLandsMerged,
     recordMergingAsksFirst,
@@ -221924,11 +222331,23 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     recordMoreDelivery,
     recordMoreGoesInto,
     recordMoreKnowledge,
+    recordMoreOutcomes,
     recordMoreValidation,
     recordMoveCancelling,
     recordMoveKeepsWorking,
     recordMoveMessagesWait,
     recordOpenKeptEvidence,
+    recordOutcomeAcceptedGap,
+    recordOutcomeConflict,
+    recordOutcomeEvidenceUnavailable,
+    recordOutcomeFailed,
+    recordOutcomeNoCheck,
+    recordOutcomeNotTested,
+    recordOutcomeObserved,
+    recordOutcomeReconcile,
+    recordOutcomeSource,
+    recordOutcomeStale,
+    recordOutcomeVerified,
     recordPartsClosedFold,
     recordPartsCountBacklog,
     recordPartsCountIdle,
@@ -228196,6 +228615,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "recordLabelKnowledgeUsed": [],
     "recordLabelLiveValidation": [],
     "recordLabelMore": [],
+    "recordLabelOutcomes": [],
     "recordLandsCare": ["care"],
     "recordLandsMerged": [],
     "recordMergingAsksFirst": [],
@@ -228228,11 +228648,23 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "recordMoreDelivery": [],
     "recordMoreGoesInto": [],
     "recordMoreKnowledge": ["count"],
+    "recordMoreOutcomes": [],
     "recordMoreValidation": [],
     "recordMoveCancelling": ["computer"],
     "recordMoveKeepsWorking": [],
     "recordMoveMessagesWait": [],
     "recordOpenKeptEvidence": [],
+    "recordOutcomeAcceptedGap": [],
+    "recordOutcomeConflict": [],
+    "recordOutcomeEvidenceUnavailable": ["name"],
+    "recordOutcomeFailed": [],
+    "recordOutcomeNoCheck": [],
+    "recordOutcomeNotTested": [],
+    "recordOutcomeObserved": [],
+    "recordOutcomeReconcile": [],
+    "recordOutcomeSource": ["key", "part"],
+    "recordOutcomeStale": [],
+    "recordOutcomeVerified": [],
     "recordPartsClosedFold": ["count"],
     "recordPartsCountBacklog": ["count"],
     "recordPartsCountIdle": ["count"],
@@ -251842,374 +252274,6 @@ ${startersHtml()}`;
   HOLD_KINDS.filter(
     (kind) => HOLDS[kind].level === "soft" && !("way" in HOLDS[kind])
   );
-  const words$1 = string().trim().min(1).max(4e3);
-  const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
-  const id = string().regex(ID_RE);
-  const head = string().regex(/^[a-f0-9]{40,64}$/);
-  const revision = number().int().nonnegative();
-  const validationVerdictSchema = _enum(["go", "no-go", "inconclusive", "no-surface"]);
-  const validationScenarioSchema = object({
-    id,
-    source: words$1,
-    importance: _enum(["required", "supplementary"]),
-    action: words$1,
-    expected: words$1,
-    adverse: words$1,
-    environment: words$1,
-    signal: words$1,
-    /** The actual product, service or device the claim requires. */
-    boundary: words$1,
-    /**
-     * INF-1824: what a run uses or reaches that needs the captain's consent, in
-     * the check's own words. Declared, a run of this check needs its approval.
-     */
-    resources: words$1.optional(),
-    /** What one run of this check costs; an approval covers runs that fit it. */
-    cost: words$1.optional(),
-    /**
-     * The test, journey or manual step that observes this scenario, named at
-     * plan time. Absent when no check the task can run reaches it: its gap
-     * goes to the captain with the plan, before code (a planned gap).
-     */
-    observedBy: words$1.optional()
-  });
-  const validationObservationSchema = object({
-    scenario: id,
-    result: _enum(["pass", "fail", "untested"]),
-    live: boolean(),
-    actual: words$1,
-    evidence: array(id).max(32),
-    standIns: array(words$1).max(20),
-    unproven: array(words$1).max(20),
-    attempted: array(words$1).max(20),
-    missingCapability: words$1.optional(),
-    reason: words$1.optional()
-  });
-  const carriedObservationSchema = object({ scenario: id, carriedFrom: revision.min(1) }).strict();
-  const keptObservationSchema = validationObservationSchema.extend({
-    carriedFrom: revision.min(1).optional()
-  });
-  const validationEvidenceSourceSchema = object({
-    id,
-    path: words$1,
-    description: words$1,
-    /** A recording's still frame, checked by the existing card-media owner. */
-    poster: words$1.optional()
-  });
-  const validationEvidenceSchema = object({
-    id,
-    description: words$1,
-    digest: string().regex(/^[a-f0-9]{64}$/),
-    bytes: number().int().positive().max(16 * 1024 * 1024),
-    file: string().regex(/^[a-zA-Z0-9_-]+\.(png|jpg|webp|mp4|gif|txt|json|log)$/),
-    /** An immutable text excerpt or rendered attachment, not the original mutable path. */
-    text: string().max(1024 * 1024).optional(),
-    picture: string().optional(),
-    media: string().optional(),
-    durationMs: number().int().positive().optional(),
-    posterFile: string().optional(),
-    posterDigest: string().regex(/^[a-f0-9]{64}$/).optional()
-  });
-  const runFields = {
-    kind: literal("run"),
-    id,
-    head,
-    scenarioRevision: revision,
-    completion: _enum(["complete", "interrupted", "unknown"]),
-    verdict: validationVerdictSchema,
-    reason: words$1,
-    observations: array(union([validationObservationSchema, carriedObservationSchema])).max(100)
-  };
-  const validationRunInputSchema = object({
-    ...runFields,
-    evidence: array(validationEvidenceSourceSchema).max(32)
-  });
-  const validationRunSchema = object({
-    ...runFields,
-    observations: array(keptObservationSchema).max(100),
-    evidence: array(validationEvidenceSchema).max(32),
-    revision,
-    deviceId: string().nullable(),
-    at: number(),
-    /** Check request ids that actually authorized this run, kept for the private audit. */
-    checkApprovals: array(id).optional()
-  });
-  const validationReviewSchema = object({
-    kind: literal("review"),
-    head,
-    revision,
-    code: _enum(["clear", "findings", "blocked"]),
-    /** The findings the code judgment rests on (INF-1875): the verdict is this record, never a line of the report. */
-    findings: array(reviewFindingSchema).max(100).optional(),
-    /** The reviewer's risk of merging the change as it stands, recorded beside the checks and never a hold. */
-    risk: object({ level: reviewRiskSchema, why: words$1 }).optional(),
-    coverage: _enum(["complete", "missing"]),
-    coverageReason: words$1,
-    effects: array(id).max(100),
-    omitted: array(words$1).max(100),
-    verdict: validationVerdictSchema,
-    reason: words$1
-  });
-  const validationForgeWriteSchema = object({
-    host: string().min(1).max(255),
-    method: _enum(["POST", "PATCH", "PUT", "DELETE"]),
-    path: string().min(1).max(4096),
-    /** SHA-256 of the exact JSON body bytes, absent only when the call has no body. */
-    bodyDigest: string().regex(/^[a-f0-9]{64}$/).optional()
-  });
-  const validationEffectSchema = object({
-    kind: literal("effect"),
-    id,
-    head,
-    scenario: id,
-    action: words$1,
-    destination: words$1,
-    audience: words$1,
-    visibility: _enum(["captain-only", "others", "uncertain"]),
-    persistent: boolean(),
-    purpose: words$1,
-    lastingEffects: words$1,
-    cleanup: words$1,
-    access: words$1,
-    /** A reproduction before the first edit has no changed code to clear. */
-    preChange: boolean(),
-    /** Only a task's own PR needed to obtain proof; never permits merge or marks proof accepted. */
-    prerequisitePublication: boolean(),
-    publication: object({ repoId: id, branch: words$1 }).optional(),
-    /** A declared forge write is bound to the exact call sent, not merely a permission id. */
-    forgeWrite: validationForgeWriteSchema.optional(),
-    /** Current consent to use after exact independent review: direction id, standing, or a kept yes card. */
-    allowance: string().min(1).max(200).optional(),
-    /**
-     * INF-8125: the id of the finding that blocks in this version's review
-     * whose evidence this effect gathers, such as a check run showing a
-     * repaired test fails. A review that keeps that finding may clear the
-     * effect; that clears neither the finding nor the code.
-     */
-    diagnosticFor: reviewFindingSchema.shape.id.optional()
-  });
-  const validationGapSchema = object({
-    kind: literal("gap"),
-    id,
-    head,
-    scenario: id,
-    missingCapability: words$1,
-    reason: words$1,
-    alternatives: array(object({ attempted: words$1, result: words$1 })).min(1).max(20),
-    remedies: array(words$1).min(1).max(20),
-    /**
-     * INF-11899 part F: asked with the plan, before any run, for a required
-     * scenario that names no `observedBy`. Not bound to a run or a version.
-     */
-    planned: boolean().optional()
-  });
-  const validationCheckSchema = object({
-    kind: literal("check"),
-    id,
-    head,
-    scenario: id,
-    /**
-     * INF-4446: the yes on the task's Already allowed list that the crewmate
-     * judged covers the check's declared resources and cost per run: a kept
-     * yes's card, `standing` for the captain's standing override, or a `d:` direction id. The
-     * approval rests on that yes, with no new card, while it stands.
-     */
-    allowance: string().min(1).max(200).optional()
-  });
-  const validationRequestSchema = discriminatedUnion("kind", [
-    validationEffectSchema,
-    validationGapSchema,
-    validationCheckSchema
-  ]);
-  const validationPlanSchema = object({
-    kind: literal("plan"),
-    /** Compare-and-set, including zero for a task's first scenario set. */
-    previousRevision: revision,
-    reason: words$1,
-    scenarios: array(validationScenarioSchema).max(100)
-  });
-  const validationDecisionSchema = object({
-    kind: literal("decision"),
-    request: id,
-    /** An already emitted ordinary decision on this task; only its exact chrome choice grants permission. */
-    card: string().min(1).max(200),
-    action: id
-  });
-  const validationEffectStateSchema = object({
-    kind: literal("effect-state"),
-    request: id,
-    state: _enum(["started", "succeeded", "failed", "unknown"]),
-    evidence: words$1
-  });
-  discriminatedUnion("kind", [
-    validationPlanSchema,
-    validationRunInputSchema,
-    validationReviewSchema,
-    object({ kind: literal("request"), request: validationRequestSchema }),
-    validationEffectStateSchema
-  ]);
-  discriminatedUnion("kind", [
-    validationPlanSchema,
-    object({ ...runFields, evidence: array(validationEvidenceSchema).max(32) }),
-    validationReviewSchema,
-    object({ kind: literal("request"), request: validationRequestSchema }),
-    validationDecisionSchema,
-    validationEffectStateSchema
-  ]);
-  const validationPermissionSchema = object({
-    request: validationRequestSchema,
-    scenario: validationScenarioSchema,
-    state: _enum([
-      "requested",
-      "approved",
-      "declined",
-      "expired",
-      "started",
-      "succeeded",
-      "failed",
-      "unknown"
-    ]),
-    at: number(),
-    decision: object({
-      card: string(),
-      offer: string(),
-      action: string(),
-      lifecycle: string().optional()
-    }).optional(),
-    answer: object({ at: number(), action: string(), label: string() }).optional(),
-    outcome: words$1.optional(),
-    /** Source of the approval, once granted: a kept card, standing override, or a direction the task's crew is served. */
-    yes: string().min(1).max(200).optional(),
-    /** The named source as of the request, never rebound to later words under the same id. */
-    allowanceSnapshot: object({ at: number(), revision: number().int().positive().optional() }).optional()
-  });
-  object({
-    /** Changes to facts a reviewer reads, excluding judgments themselves. Older records start at zero. */
-    stateRevision: revision.optional(),
-    scenarioRevision: revision,
-    scenarios: array(validationScenarioSchema),
-    plans: array(
-      object({
-        revision,
-        reason: words$1,
-        scenarios: array(validationScenarioSchema),
-        at: number()
-      })
-    ),
-    runs: array(validationRunSchema),
-    reviews: array(
-      validationReviewSchema.extend({
-        reviewer: string(),
-        stateRevision: revision.optional(),
-        at: number(),
-        scenarioRevision: revision
-      })
-    ),
-    permissions: array(validationPermissionSchema)
-  });
-  const liveValidationSummarySchema = object({
-    label: string(),
-    line: string().optional(),
-    reason: string(),
-    head: string().optional(),
-    revision: number(),
-    /** Optional for readers of records served by an older home. */
-    live: number().int().nonnegative().optional(),
-    total: number().int().nonnegative().optional(),
-    verdict: string().optional(),
-    /** Private audit only; never published in forge Markdown. */
-    approvals: array(object({ scenario: string(), source: string(), runs: number() })).optional(),
-    rows: array(
-      object({
-        id: string(),
-        action: string(),
-        supplementary: boolean().optional(),
-        result: string(),
-        reason: string(),
-        evidence: array(validationEvidenceSchema)
-      })
-    )
-  });
-  const crewBandSchema = _enum(["room", "conserve", "near_floor", "unknown"]);
-  const crewDecidedBySchema = _enum([
-    "named",
-    "pinned",
-    "band",
-    "spend-priority",
-    "recency",
-    "runway-order",
-    "only-candidate"
-  ]);
-  const reviewerOutcomeSchema = _enum(["kept", "away"]);
-  const candidateOutcomeSchema = _enum([
-    "chosen",
-    "could-take",
-    "used-up",
-    "cannot-serve",
-    "not-reached",
-    "reviewer",
-    "allowance",
-    "turns"
-  ]);
-  const modelChoiceCandidateSchema = object({
-    /** The model as `provider/id`, named through the one model-name lookup. */
-    model: string(),
-    picked: boolean(),
-    band: crewBandSchema.optional(),
-    /**
-     * Its allowance was used up and it keeps going on the account's credits
-     * (routing's `credits` band); its `band` then reads `near_floor`.
-     */
-    onCredits: literal(true).optional(),
-    percentRemaining: number().optional(),
-    /** The score it was ranked by, after placed work where placed work applied. */
-    spendPriority: number().optional(),
-    /** The score before placed work, when placed work changed it. */
-    rawSpendPriority: number().optional(),
-    /** The most allowance, in percentage points, unfinished work was estimated to use. */
-    placedWorkPoints: number().optional(),
-    measuredAt: number().optional(),
-    resetsAtMs: number().optional(),
-    /**
-     * Its reading was its account's spending budget then (docs/quota.md, "A
-     * spending budget"): the amount, period and what it had spent.
-     */
-    budget: quotaBudgetSchema.optional(),
-    /** The model the reviewer placement passed over (`ModelChoice.reviewer`). */
-    passedOver: literal(true).optional(),
-    /**
-     * What became of it; on a decision saved before INF-11730, read from its
-     * saved status, and absent when that status names none.
-     */
-    outcome: candidateOutcomeSchema.optional(),
-    /** The levels it was placed at then; absent on a decision saved before INF-11730. */
-    levels: array(slotSchema).optional()
-  });
-  const modelChoiceSchema = object({
-    decidedBy: crewDecidedBySchema,
-    floorPercent: number(),
-    /** Ranked as the router ranked them: the picked one and those eligible beside it. */
-    candidates: array(modelChoiceCandidateSchema),
-    /**
-     * Set when models with no allowance reading took turns for the choice
-     * (INF-3782): the picked one was the one picked least recently.
-     */
-    turns: literal(true).optional(),
-    /**
-     * Set when the reviewer placement changed which model a review got
-     * (INF-9161); the candidate it passed over carries `passedOver`.
-     */
-    reviewer: reviewerOutcomeSchema.optional(),
-    /**
-     * The models weighed at a level the ladder tried that could not take the
-     * work - used up, or unable to serve this turn - each with its outcome
-     * (INF-11730, the captain's "show them dimmed, with why"); on a decision
-     * saved before it, those its saved status marks; absent when there are none.
-     */
-    dropped: array(modelChoiceCandidateSchema).optional(),
-    /** How many offered models sat at no level; absent on a decision saved before INF-11730. */
-    unplaced: number().int().nonnegative().optional()
-  });
   const folderRefreshCauseSchema = _enum([
     "missing",
     "no-origin",
@@ -252315,6 +252379,13 @@ ${startersHtml()}`;
     "unclear"
   ]);
   const deliverableSchema = _enum(["answer", "change", "operation"]);
+  const KINDS_BY_DELIVERABLE = {
+    answer: ["retrieval", "research", "plan", "reproduce"],
+    change: ["implement", "fix", "chore"]
+  };
+  function isAnswerKind(kind) {
+    return KINDS_BY_DELIVERABLE.answer.includes(kind ?? "");
+  }
   const escalationSchema = object({
     /** The task key whose result the captain rejected. */
     from: string(),
@@ -252772,6 +252843,505 @@ ${startersHtml()}`;
       medium: string(),
       low: string()
     }).optional()
+  });
+  const TASK_TITLE_MAX = 64;
+  const SHORT_TITLE_WORDS = 3;
+  const SHORT_TITLE_MAX = 24;
+  function wordsOf(text) {
+    return text.trim().split(/\s+/u).filter(Boolean);
+  }
+  function shortTitleRefusal(shortTitle) {
+    const trimmed = shortTitle.trim();
+    const words2 = wordsOf(trimmed).length;
+    if (words2 <= SHORT_TITLE_WORDS && trimmed.length <= SHORT_TITLE_MAX) return void 0;
+    return `The short title is ${words2} words and ${trimmed.length} characters, and a short title holds at most ${SHORT_TITLE_WORDS} words and ${SHORT_TITLE_MAX} characters: say it shorter and call again.`;
+  }
+  const planRefSchema = string().min(1).max(64).regex(/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/);
+  const partIdSchema = string().min(1).max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  const planNeedSchema = object({
+    on: planRefSchema,
+    moment: _enum(["approved", "merged"]).default("approved"),
+    why: string().trim().min(1).max(120).optional()
+  });
+  const PLAN_PART_GOAL_MAX = 2e3;
+  const planTagWaitShape = {
+    moment: literal("tag").optional(),
+    moment_tag: string().trim().min(1).max(200).optional()
+  };
+  const PLAN_PART_KINDS = [
+    ...KINDS_BY_DELIVERABLE.change,
+    ...KINDS_BY_DELIVERABLE.answer
+  ];
+  const planPartKindSchema = _enum(PLAN_PART_KINDS);
+  function isAnswerPart(part) {
+    return isAnswerKind(part.kind);
+  }
+  const shortTitleSchema = string().trim().min(1).superRefine((shortTitle, context) => {
+    const refused = shortTitleRefusal(shortTitle);
+    if (refused) context.addIssue({ code: "custom", message: refused });
+  });
+  const planOutcomeIdSchema = partIdSchema;
+  const planOutcomeSchema = object({
+    id: planOutcomeIdSchema,
+    goalQuote: string().min(1).max(PLAN_PART_GOAL_MAX)
+  });
+  function uniqueGoalQuote(goal, quote) {
+    if (!quote.trim()) return false;
+    const first = goal.indexOf(quote);
+    return first >= 0 && goal.indexOf(quote, first + 1) === -1;
+  }
+  object({
+    id: partIdSchema,
+    title: string().trim().min(1).max(TASK_TITLE_MAX),
+    short_title: shortTitleSchema.optional(),
+    goal: string().trim().min(1).max(PLAN_PART_GOAL_MAX),
+    /** The project's name or id; the plan's own when absent. */
+    repo: string().trim().min(1).max(200).optional(),
+    /**
+     * What the part delivers (`PLAN_PART_KINDS`). A new card names it
+     * (`missingKindRefusal`); a chain saved before kinds were asked for files a
+     * part with none as implement (docs/saved-data-compatibility.md, "Plan
+     * parts saved without a kind").
+     */
+    kind: planPartKindSchema.optional(),
+    /**
+     * Filed only when the captain's answer to this question holds one of these
+     * values. `careful` is what cards saved before careful review moved to each
+     * part's row (`review`) declared; nothing reads it, since those cards took
+     * the tick reading once (`stampPlanChainTicks`), and emit_card refuses it
+     * on a new card (`checkPlanDeclaration`).
+     */
+    when: object({
+      question: string().min(1).max(64),
+      values: array(string().min(1).max(200)).min(1).max(20),
+      careful: array(string().min(1).max(200)).max(20).optional()
+    }).refine((when) => (when.careful ?? []).every((value) => when.values.includes(value)), {
+      // i18n-exempt: served only to the model that declares the chain
+      message: "each when.careful value must also be one of when.values"
+    }).optional(),
+    needs: array(planNeedSchema).max(20),
+    /**
+     * The planner's reason to recommend a careful review of this part: its
+     * row's careful tick arrives ticked and marked recommended, with these
+     * words under it (`planPartsStrip`).
+     */
+    review: string().trim().min(1).max(300).optional(),
+    /** The part starts only once this event came, and its needs are met. */
+    waits_for: planEventSchema.optional(),
+    outcomes: array(planOutcomeSchema).min(1).max(40).optional(),
+    ...planTagWaitShape
+  }).superRefine((part, context) => {
+    if (!part.outcomes) return;
+    const seen = /* @__PURE__ */ new Set();
+    function refuse(path, message) {
+      context.addIssue({ code: "custom", path, message });
+    }
+    if (isAnswerPart(part)) refuse(["outcomes"], "Only a change part can declare outcomes.");
+    for (const [index, outcome] of part.outcomes.entries()) {
+      if (seen.has(outcome.id))
+        refuse(
+          ["outcomes", index, "id"],
+          // i18n-exempt: served to the model declaring the plan.
+          `Outcome ID ${outcome.id} must be unique within its part.`
+        );
+      seen.add(outcome.id);
+      if (!uniqueGoalQuote(part.goal, outcome.goalQuote))
+        refuse(
+          ["outcomes", index, "goalQuote"],
+          // i18n-exempt: served to the model declaring the plan.
+          "Quote an exact, unique excerpt of the part goal."
+        );
+    }
+  });
+  const planChangeSchema = object({
+    id: planRefSchema,
+    drop: literal(true).optional(),
+    /** Files a part or step whose `when` the captain's answers did not meet. */
+    include: literal(true).optional(),
+    title: string().trim().min(1).max(TASK_TITLE_MAX).optional(),
+    short_title: shortTitleSchema.optional(),
+    goal: string().trim().min(1).max(PLAN_PART_GOAL_MAX).optional(),
+    repo: string().trim().min(1).max(200).optional(),
+    kind: planPartKindSchema.optional(),
+    needs: array(planNeedSchema).max(20).optional(),
+    /** Sets the part's outside event, or with null files it without one. */
+    waits_for: planEventSchema.nullable().optional()
+  });
+  array(planChangeSchema).max(40);
+  const words$1 = string().trim().min(1).max(4e3);
+  const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+  const id = string().regex(ID_RE);
+  const head = string().regex(/^[a-f0-9]{40,64}$/);
+  const revision = number().int().nonnegative();
+  const validationVerdictSchema = _enum(["go", "no-go", "inconclusive", "no-surface"]);
+  const validationScenarioSchema = object({
+    id,
+    source: words$1,
+    importance: _enum(["required", "supplementary"]),
+    action: words$1,
+    expected: words$1,
+    adverse: words$1,
+    environment: words$1,
+    signal: words$1,
+    /** The actual product, service or device the claim requires. */
+    boundary: words$1,
+    /**
+     * INF-1824: what a run uses or reaches that needs the captain's consent, in
+     * the check's own words. Declared, a run of this check needs its approval.
+     */
+    resources: words$1.optional(),
+    /** What one run of this check costs; an approval covers runs that fit it. */
+    cost: words$1.optional(),
+    /**
+     * The test, journey or manual step that observes this scenario, named at
+     * plan time. Absent when no check the task can run reaches it: its gap
+     * goes to the captain with the plan, before code (a planned gap).
+     */
+    observedBy: words$1.optional()
+  });
+  const validationObservationSchema = object({
+    scenario: id,
+    result: _enum(["pass", "fail", "untested"]),
+    live: boolean(),
+    actual: words$1,
+    evidence: array(id).max(32),
+    standIns: array(words$1).max(20),
+    unproven: array(words$1).max(20),
+    attempted: array(words$1).max(20),
+    missingCapability: words$1.optional(),
+    reason: words$1.optional()
+  });
+  const carriedObservationSchema = object({ scenario: id, carriedFrom: revision.min(1) }).strict();
+  const keptObservationSchema = validationObservationSchema.extend({
+    carriedFrom: revision.min(1).optional()
+  });
+  const validationEvidenceSourceSchema = object({
+    id,
+    path: words$1,
+    description: words$1,
+    /** A recording's still frame, checked by the existing card-media owner. */
+    poster: words$1.optional()
+  });
+  const validationEvidenceSchema = object({
+    id,
+    description: words$1,
+    digest: string().regex(/^[a-f0-9]{64}$/),
+    bytes: number().int().positive().max(16 * 1024 * 1024),
+    file: string().regex(/^[a-zA-Z0-9_-]+\.(png|jpg|webp|mp4|gif|txt|json|log)$/),
+    /** An immutable text excerpt or rendered attachment, not the original mutable path. */
+    text: string().max(1024 * 1024).optional(),
+    picture: string().optional(),
+    media: string().optional(),
+    durationMs: number().int().positive().optional(),
+    posterFile: string().optional(),
+    posterDigest: string().regex(/^[a-f0-9]{64}$/).optional()
+  });
+  const runFields = {
+    kind: literal("run"),
+    id,
+    head,
+    scenarioRevision: revision,
+    completion: _enum(["complete", "interrupted", "unknown"]),
+    verdict: validationVerdictSchema,
+    reason: words$1,
+    observations: array(union([validationObservationSchema, carriedObservationSchema])).max(100)
+  };
+  const validationRunInputSchema = object({
+    ...runFields,
+    evidence: array(validationEvidenceSourceSchema).max(32)
+  });
+  const validationRunSchema = object({
+    ...runFields,
+    observations: array(keptObservationSchema).max(100),
+    evidence: array(validationEvidenceSchema).max(32),
+    revision,
+    deviceId: string().nullable(),
+    at: number(),
+    /** Check request ids that actually authorized this run, kept for the private audit. */
+    checkApprovals: array(id).optional()
+  });
+  const validationReviewSchema = object({
+    kind: literal("review"),
+    head,
+    revision,
+    code: _enum(["clear", "findings", "blocked"]),
+    /** The findings the code judgment rests on (INF-1875): the verdict is this record, never a line of the report. */
+    findings: array(reviewFindingSchema).max(100).optional(),
+    /** The reviewer's risk of merging the change as it stands, recorded beside the checks and never a hold. */
+    risk: object({ level: reviewRiskSchema, why: words$1 }).optional(),
+    coverage: _enum(["complete", "missing"]),
+    coverageReason: words$1,
+    effects: array(id).max(100),
+    omitted: array(words$1).max(100),
+    verdict: validationVerdictSchema,
+    reason: words$1
+  });
+  const validationForgeWriteSchema = object({
+    host: string().min(1).max(255),
+    method: _enum(["POST", "PATCH", "PUT", "DELETE"]),
+    path: string().min(1).max(4096),
+    /** SHA-256 of the exact JSON body bytes, absent only when the call has no body. */
+    bodyDigest: string().regex(/^[a-f0-9]{64}$/).optional()
+  });
+  const validationEffectSchema = object({
+    kind: literal("effect"),
+    id,
+    head,
+    scenario: id,
+    action: words$1,
+    destination: words$1,
+    audience: words$1,
+    visibility: _enum(["captain-only", "others", "uncertain"]),
+    persistent: boolean(),
+    purpose: words$1,
+    lastingEffects: words$1,
+    cleanup: words$1,
+    access: words$1,
+    /** A reproduction before the first edit has no changed code to clear. */
+    preChange: boolean(),
+    /** Only a task's own PR needed to obtain proof; never permits merge or marks proof accepted. */
+    prerequisitePublication: boolean(),
+    publication: object({ repoId: id, branch: words$1 }).optional(),
+    /** A declared forge write is bound to the exact call sent, not merely a permission id. */
+    forgeWrite: validationForgeWriteSchema.optional(),
+    /** Current consent to use after exact independent review: direction id, standing, or a kept yes card. */
+    allowance: string().min(1).max(200).optional(),
+    /**
+     * INF-8125: the id of the finding that blocks in this version's review
+     * whose evidence this effect gathers, such as a check run showing a
+     * repaired test fails. A review that keeps that finding may clear the
+     * effect; that clears neither the finding nor the code.
+     */
+    diagnosticFor: reviewFindingSchema.shape.id.optional()
+  });
+  const validationGapSchema = object({
+    kind: literal("gap"),
+    id,
+    head,
+    scenario: id,
+    missingCapability: words$1,
+    reason: words$1,
+    alternatives: array(object({ attempted: words$1, result: words$1 })).min(1).max(20),
+    remedies: array(words$1).min(1).max(20),
+    /**
+     * INF-11899 part F: asked with the plan, before any run, for a required
+     * scenario that names no `observedBy`. Not bound to a run or a version.
+     */
+    planned: boolean().optional()
+  });
+  const validationCheckSchema = object({
+    kind: literal("check"),
+    id,
+    head,
+    scenario: id,
+    /**
+     * INF-4446: the yes on the task's Already allowed list that the crewmate
+     * judged covers the check's declared resources and cost per run: a kept
+     * yes's card, `standing` for the captain's standing override, or a `d:` direction id. The
+     * approval rests on that yes, with no new card, while it stands.
+     */
+    allowance: string().min(1).max(200).optional()
+  });
+  const validationRequestSchema = discriminatedUnion("kind", [
+    validationEffectSchema,
+    validationGapSchema,
+    validationCheckSchema
+  ]);
+  const validationOutcomeLinkSchema = object({
+    outcomeId: planOutcomeIdSchema,
+    sourceToken: string().regex(/^[a-f0-9]{64}$/),
+    scenarioIds: array(id).min(1).max(100)
+  });
+  const validationPlanSchema = object({
+    kind: literal("plan"),
+    /** Compare-and-set, including zero for a task's first scenario set. */
+    previousRevision: revision,
+    reason: words$1,
+    scenarios: array(validationScenarioSchema).max(100),
+    outcomeLinks: array(validationOutcomeLinkSchema).max(40).optional()
+  });
+  const validationDecisionSchema = object({
+    kind: literal("decision"),
+    request: id,
+    /** An already emitted ordinary decision on this task; only its exact chrome choice grants permission. */
+    card: string().min(1).max(200),
+    action: id
+  });
+  const validationEffectStateSchema = object({
+    kind: literal("effect-state"),
+    request: id,
+    state: _enum(["started", "succeeded", "failed", "unknown"]),
+    evidence: words$1
+  });
+  discriminatedUnion("kind", [
+    validationPlanSchema,
+    validationRunInputSchema,
+    validationReviewSchema,
+    object({ kind: literal("request"), request: validationRequestSchema }),
+    validationEffectStateSchema
+  ]);
+  discriminatedUnion("kind", [
+    validationPlanSchema,
+    object({ ...runFields, evidence: array(validationEvidenceSchema).max(32) }),
+    validationReviewSchema,
+    object({ kind: literal("request"), request: validationRequestSchema }),
+    validationDecisionSchema,
+    validationEffectStateSchema
+  ]);
+  const validationPermissionSchema = object({
+    request: validationRequestSchema,
+    scenario: validationScenarioSchema,
+    state: _enum([
+      "requested",
+      "approved",
+      "declined",
+      "expired",
+      "started",
+      "succeeded",
+      "failed",
+      "unknown"
+    ]),
+    at: number(),
+    decision: object({
+      card: string(),
+      offer: string(),
+      action: string(),
+      lifecycle: string().optional()
+    }).optional(),
+    answer: object({ at: number(), action: string(), label: string() }).optional(),
+    outcome: words$1.optional(),
+    /** Source of the approval, once granted: a kept card, standing override, or a direction the task's crew is served. */
+    yes: string().min(1).max(200).optional(),
+    /** The named source as of the request, never rebound to later words under the same id. */
+    allowanceSnapshot: object({ at: number(), revision: number().int().positive().optional() }).optional()
+  });
+  object({
+    /** Changes to facts a reviewer reads, excluding judgments themselves. Older records start at zero. */
+    stateRevision: revision.optional(),
+    scenarioRevision: revision,
+    scenarios: array(validationScenarioSchema),
+    plans: array(
+      object({
+        revision,
+        reason: words$1,
+        scenarios: array(validationScenarioSchema),
+        outcomeLinks: array(validationOutcomeLinkSchema).optional(),
+        at: number()
+      })
+    ),
+    runs: array(validationRunSchema),
+    reviews: array(
+      validationReviewSchema.extend({
+        reviewer: string(),
+        stateRevision: revision.optional(),
+        at: number(),
+        scenarioRevision: revision
+      })
+    ),
+    permissions: array(validationPermissionSchema)
+  });
+  const liveValidationSummarySchema = object({
+    label: string(),
+    line: string().optional(),
+    reason: string(),
+    head: string().optional(),
+    revision: number(),
+    /** Optional for readers of records served by an older home. */
+    live: number().int().nonnegative().optional(),
+    total: number().int().nonnegative().optional(),
+    verdict: string().optional(),
+    /** Private audit only; never published in forge Markdown. */
+    approvals: array(object({ scenario: string(), source: string(), runs: number() })).optional(),
+    rows: array(
+      object({
+        id: string(),
+        action: string(),
+        supplementary: boolean().optional(),
+        result: string(),
+        reason: string(),
+        evidence: array(validationEvidenceSchema)
+      })
+    )
+  });
+  const crewBandSchema = _enum(["room", "conserve", "near_floor", "unknown"]);
+  const crewDecidedBySchema = _enum([
+    "named",
+    "pinned",
+    "band",
+    "spend-priority",
+    "recency",
+    "runway-order",
+    "only-candidate"
+  ]);
+  const reviewerOutcomeSchema = _enum(["kept", "away"]);
+  const candidateOutcomeSchema = _enum([
+    "chosen",
+    "could-take",
+    "used-up",
+    "cannot-serve",
+    "not-reached",
+    "reviewer",
+    "allowance",
+    "turns"
+  ]);
+  const modelChoiceCandidateSchema = object({
+    /** The model as `provider/id`, named through the one model-name lookup. */
+    model: string(),
+    picked: boolean(),
+    band: crewBandSchema.optional(),
+    /**
+     * Its allowance was used up and it keeps going on the account's credits
+     * (routing's `credits` band); its `band` then reads `near_floor`.
+     */
+    onCredits: literal(true).optional(),
+    percentRemaining: number().optional(),
+    /** The score it was ranked by, after placed work where placed work applied. */
+    spendPriority: number().optional(),
+    /** The score before placed work, when placed work changed it. */
+    rawSpendPriority: number().optional(),
+    /** The most allowance, in percentage points, unfinished work was estimated to use. */
+    placedWorkPoints: number().optional(),
+    measuredAt: number().optional(),
+    resetsAtMs: number().optional(),
+    /**
+     * Its reading was its account's spending budget then (docs/quota.md, "A
+     * spending budget"): the amount, period and what it had spent.
+     */
+    budget: quotaBudgetSchema.optional(),
+    /** The model the reviewer placement passed over (`ModelChoice.reviewer`). */
+    passedOver: literal(true).optional(),
+    /**
+     * What became of it; on a decision saved before INF-11730, read from its
+     * saved status, and absent when that status names none.
+     */
+    outcome: candidateOutcomeSchema.optional(),
+    /** The levels it was placed at then; absent on a decision saved before INF-11730. */
+    levels: array(slotSchema).optional()
+  });
+  const modelChoiceSchema = object({
+    decidedBy: crewDecidedBySchema,
+    floorPercent: number(),
+    /** Ranked as the router ranked them: the picked one and those eligible beside it. */
+    candidates: array(modelChoiceCandidateSchema),
+    /**
+     * Set when models with no allowance reading took turns for the choice
+     * (INF-3782): the picked one was the one picked least recently.
+     */
+    turns: literal(true).optional(),
+    /**
+     * Set when the reviewer placement changed which model a review got
+     * (INF-9161); the candidate it passed over carries `passedOver`.
+     */
+    reviewer: reviewerOutcomeSchema.optional(),
+    /**
+     * The models weighed at a level the ladder tried that could not take the
+     * work - used up, or unable to serve this turn - each with its outcome
+     * (INF-11730, the captain's "show them dimmed, with why"); on a decision
+     * saved before it, those its saved status marks; absent when there are none.
+     */
+    dropped: array(modelChoiceCandidateSchema).optional(),
+    /** How many offered models sat at no level; absent on a decision saved before INF-11730. */
+    unplaced: number().int().nonnegative().optional()
   });
   const modelReasonSchema = object({
     rule: ruleIdSchema,
@@ -253721,6 +254291,58 @@ ${startersHtml()}`;
     /** Its latest version's sound clips in body order. */
     sounds: array(taskCardSoundSchema).min(1).optional()
   };
+  const outcomeStatus = _enum([
+    "not-tested",
+    "stale",
+    "failed",
+    "accepted-gap",
+    "observed",
+    "verified"
+  ]);
+  const taskOutcomesSchema = object({
+    source: object({ taskId: string(), key: string(), cardId: string(), partId: string() }),
+    sourceToken: string(),
+    filingConflict: boolean(),
+    items: array(
+      object({
+        id: planOutcomeIdSchema,
+        goalQuote: string(),
+        needsReconciliation: boolean(),
+        status: outcomeStatus,
+        checks: array(
+          object({
+            id: string(),
+            action: string(),
+            required: boolean(),
+            current: boolean(),
+            status: outcomeStatus,
+            reason: string().optional(),
+            evidence: array(
+              object({
+                id: string(),
+                description: string(),
+                taskId: string(),
+                runRevision: number(),
+                available: boolean()
+              })
+            )
+          })
+        )
+      })
+    )
+  });
+  const archivedEvidence = taskOutcomesSchema.shape.items.element.shape.checks.element.shape.evidence.element.omit({
+    available: true
+  });
+  const archivedCheck = taskOutcomesSchema.shape.items.element.shape.checks.element.omit({ status: true, evidence: true }).extend({ evidence: array(archivedEvidence) });
+  taskOutcomesSchema.omit({ items: true }).extend({
+    items: array(
+      taskOutcomesSchema.shape.items.element.omit({ status: true, checks: true }).extend({ checks: array(archivedCheck) })
+    ),
+    bindings: array(
+      object({ revision: number(), links: array(validationOutcomeLinkSchema) })
+    )
+  });
   const TASK_TIME_LANES = [
     "working",
     "checks",
@@ -254677,6 +255299,8 @@ ${startersHtml()}`;
      */
     partsUnderFinished: array(taskViewSchema).optional(),
     liveValidation: liveValidationSummarySchema.optional(),
+    outcomes: taskOutcomesSchema.optional(),
+    outcomeEvidence: record(string(), validationEvidenceSchema).optional(),
     /** Current policies, separate from dispatch and published delivery history. */
     policies: effectiveTaskPoliciesSchema.nullable().optional(),
     /**

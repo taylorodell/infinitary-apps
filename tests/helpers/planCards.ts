@@ -2,10 +2,13 @@
  * A read-only planner with its plan card up, through the real emit_card
  * path, shared by the plan-chain tests beside the orchestrator.
  */
+import type { CardAnswer } from "@shared/cardAnswers";
 import type { RequiredAction } from "@shared/requiredActions";
+import { vi } from "vitest";
 import type { CrewmateSpec } from "../../src/core/orchestrator/crewSession";
 import { EMIT_CARD_TOOL } from "../../src/core/pi/cardTool";
 import { bindTool } from "../../src/core/session/tools";
+import { FIRSTMATE_RECIPIENT } from "../../src/core/storage/inboxStore";
 import type { StartedPlan } from "../../src/core/tasks/planChain";
 import { fakeCrewmate, intentOf, setup, tick } from "./crewHarness";
 
@@ -138,4 +141,32 @@ export async function plannerWithPlanCard(
   if (!plan) throw new Error("the plan card is not up");
   const steps = () => h.tasks.list().filter((row) => row.delivery?.captainAction);
   return { ...h, crewmate, taskId, plan, steps, planCard };
+}
+
+/** A plan saved with Save and defer, its saved build filed and the first mate's seat hooked. */
+export async function savedPlanBuild(
+  declared: Record<string, unknown>,
+  cannot?: string,
+  initialAnswers?: CardAnswer[],
+) {
+  const h = await plannerWithPlanCard(declared);
+  if (initialAnswers) {
+    h.supervisor.cardActions.act(h.plan.id, "defer", "chrome", { answers: initialAnswers });
+  } else {
+    h.supervisor.cardActions.act(h.plan.id, "defer");
+  }
+  await tick();
+  const build = h.supervisor.intake.plan({
+    title: "Build the saved plan: Gemini sign-in",
+    intent: intentOf("plan a Google sign-in for Gemini plans"),
+    shape: { kind: "implement", basis: h.taskId },
+  });
+  h.supervisor.setFirstmateHooks({
+    notifyOp: (wake, origin, ref) => h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref),
+    firstmateCannotAnswer: () => cannot,
+    retryConverse: vi.fn(),
+  });
+  h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
+  const wakes = () => h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.facts);
+  return { ...h, build, wakes };
 }

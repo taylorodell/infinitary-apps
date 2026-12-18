@@ -11,7 +11,7 @@ source:
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
+    "6b2899d141e49c84"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -162,6 +162,9 @@ También cuenta el trabajo abierto bajo una parte terminada, como las compilacio
 
 Cuando apruebas un plan de dos o más partes que no está bajo ninguna otra tarea, sus partes se archivan bajo el propio plan.
 El plan sigue cerrado como respondido, y al fijarlo sus partes abiertas quedan juntas debajo de él en **Fijadas**.
+
+Si el plan declara resultados para esta parte, abre **Información → Más → Resultados** para ver los compromisos, las comprobaciones vinculadas y las pruebas guardadas.
+Una observación en vivo solo se verifica cuando una revisión independiente acepta la prueba para la versión actual.
 
 ## Etiquetas {#tags}
 

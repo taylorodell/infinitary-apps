@@ -4447,6 +4447,7 @@
     <string name="recordLabelKnowledgeUsed">使用したナレッジ</string>
     <string name="recordLabelLiveValidation">実地検証</string>
     <string name="recordLabelMore">その他</string>
+    <string name="recordLabelOutcomes">成果</string>
     <string name="recordLandsCare">慎重さ：%1$s</string>
     <string name="recordLandsMerged">マージ済み</string>
     <string name="recordMergingAsksFirst">先に確認</string>
@@ -4481,11 +4482,23 @@
     <plurals name="recordMoreKnowledge">
         <item quantity="other">ナレッジ%1$s件</item>
     </plurals>
+    <string name="recordMoreOutcomes">成果</string>
     <string name="recordMoreValidation">実地検証</string>
     <string name="recordMoveCancelling">移動を取り消しています。%1$s が確認すると %1$s に残ります。それまでメッセージは待機します。</string>
     <string name="recordMoveKeepsWorking">それまでは作業を続けます。</string>
     <string name="recordMoveMessagesWait">メッセージは移動先で開かれるまで待機します。</string>
     <string name="recordOpenKeptEvidence">保存された証拠を開く</string>
+    <string name="recordOutcomeAcceptedGap">未確認箇所を承認済み</string>
+    <string name="recordOutcomeConflict">最新の選択が登録済みのパートと矛盾しています。一等航海士による調整が必要です。</string>
+    <string name="recordOutcomeEvidenceUnavailable">保存した証拠を利用できません：%1$s</string>
+    <string name="recordOutcomeFailed">失敗</string>
+    <string name="recordOutcomeNoCheck">必須の確認項目がリンクされていません。</string>
+    <string name="recordOutcomeNotTested">未テスト</string>
+    <string name="recordOutcomeObserved">実動作で確認</string>
+    <string name="recordOutcomeReconcile">この引用は現在の目標の一箇所を特定できなくなりました。</string>
+    <string name="recordOutcomeSource">計画 %1$s · パート %2$s</string>
+    <string name="recordOutcomeStale">再確認が必要</string>
+    <string name="recordOutcomeVerified">検証済み</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="other">終了したパート%1$s件</item>
     </plurals>

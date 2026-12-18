@@ -2,6 +2,7 @@ import { mergeEffectOf } from "@shared/cards";
 import { cardWords } from "@shared/cardWords";
 import { decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import { deliveryFactsOf } from "@shared/deliveryFacts";
+import type { ValidationEvidence } from "@shared/liveValidation";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
 import { providerLabel, slotSchema } from "@shared/modelSlots";
 import { personalReadOf } from "@shared/personalSet";
@@ -21,6 +22,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { standingDependencyWaits } from "./dependencyWaits";
 import { openWorkUnderFinished, settlePartsStatus } from "./partsStatus";
 import { type ConcernedEventView, condenseActivity } from "./recordActivity";
+import { outcomeWorkHead } from "./taskOutcomes";
 import type { TaskProtocolOptions } from "./taskProtocolOptions";
 import { TaskService } from "./taskService";
 import { crewFilingOrigin, graphFor, type LiveFacts, tiersOf, viewOf } from "./taskView";
@@ -187,15 +189,55 @@ export function taskDetailOf(
       },
     ];
   });
+  const outcomes = tasks.delivery.outcomes(record);
   const proof = liveValidationSummary(
     record.delivery?.liveValidation,
-    record.delivery?.headSha ?? record.delivery?.validationHead,
+    outcomes
+      ? outcomeWorkHead(record.delivery)
+      : (record.delivery?.headSha ?? record.delivery?.validationHead),
     Boolean(record.delivery?.prUrl || record.delivery?.changeLabel),
     sameFilesOf(record.delivery),
   );
-  if (proof && options.validationEvidence) {
-    for (const row of proof.rows) row.evidence = options.validationEvidence(id, row.evidence);
+  const readEvidence = options.validationEvidence;
+  const resolved = new Map<ValidationEvidence, ValidationEvidence>();
+  function readFiles(items: ValidationEvidence[]) {
+    if (!readEvidence) return items;
+    const unread = items.filter((item) => !resolved.has(item));
+    const viewed = readEvidence(id, unread);
+    const byId = new Map(viewed.map((file) => [file.id, file]));
+    for (const raw of unread) {
+      const match = byId.get(raw.id);
+      if (match) resolved.set(raw, match);
+    }
+    return items.flatMap((item) => {
+      const file = resolved.get(item);
+      return file ? [file] : [];
+    });
   }
+  if (proof) for (const row of proof.rows) row.evidence = readFiles(row.evidence);
+  const outcomeFiles = new Map<number, Map<string, ValidationEvidence>>();
+  for (const item of outcomes?.items ?? []) {
+    for (const check of item.checks) {
+      for (const ref of check.evidence) {
+        if (!ref.available || ref.taskId !== record.id) continue;
+        const files = outcomeFiles.get(ref.runRevision) ?? new Map<string, ValidationEvidence>();
+        if (files.has(ref.id)) continue;
+        const evidence = record.delivery?.liveValidation?.runs
+          .find(({ revision }) => revision === ref.runRevision)
+          ?.evidence.find(({ id }) => id === ref.id);
+        if (evidence) {
+          files.set(ref.id, evidence);
+          outcomeFiles.set(ref.runRevision, files);
+        }
+      }
+    }
+  }
+  const outcomeEvidence = Object.fromEntries(
+    [...outcomeFiles].flatMap(([revision, files]) => {
+      const items = [...files.values()];
+      return readFiles(items).map((file) => [`${revision}:${file.id}`, file]);
+    }),
+  );
   // Every pull request on the task, from the changes its record keeps,
   // listed only on the record's read (INF-2490).
   const pullRequests = taskPullRequestsOf(tasks.changesFor(id), finishingChange(options, record));
@@ -218,6 +260,7 @@ export function taskDetailOf(
     ...(partsUnderFinished.length > 0 ? { partsUnderFinished } : {}),
     intent: record.intent,
     liveValidation: proof,
+    ...(outcomes ? { outcomes, outcomeEvidence } : {}),
     // The rigor the host derived at dispatch (delivery rigor phase 2), off
     // the shape it was stamped on; null on a row dispatched before it.
     policies: effectiveTaskPolicies(

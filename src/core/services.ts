@@ -65,7 +65,7 @@ import { OfferAnswers } from "./orchestrator/offerAnswers";
 import { Ticker, tickPeriodFor } from "./orchestrator/ticker";
 import type { TypedWake } from "./orchestrator/wakes";
 import { initOverflowDir } from "./overflow";
-import { appPathsFor } from "./paths";
+import { appPathsFor, crewmateCardPicturesDir } from "./paths";
 import { watchHomeLaunch } from "./personal/homeLaunchWatch";
 import { startHomePersonal } from "./personal/homePersonal";
 import { PanelOutsideData } from "./personal/panelOutsideData";
@@ -73,6 +73,7 @@ import { PersonalStore } from "./personal/personalStore";
 import { appPiAccountBackend } from "./pi/appPiAccountBackend";
 import { standInCatalog } from "./pi/modelRuntime";
 import { PiAuthService } from "./pi/piAuth";
+import { keptValidationEvidenceAvailable } from "./pi/validationEvidence";
 import { attachComputerNotices } from "./placed/computerNotices";
 import { startHomeAutomaticPlacement } from "./placed/homeAutomaticPlacement";
 import { startHomeFseventsd } from "./placed/homeFseventsd";
@@ -338,6 +339,9 @@ export async function createServices(
     now: ticker.now,
     readFacts: (read) => readTaskFacts(read),
   });
+  tasks.delivery.readOutcomeEvidenceWith((taskId, item) =>
+    keptValidationEvidenceAvailable(item, crewmateCardPicturesDir(paths, taskId), taskId),
+  );
   const cardStore = new CardStore(db);
   const preferences = new ShellPreferencesService(settings, emit);
   // Boot recovery and the inbox below word their turns in the captain's choice.

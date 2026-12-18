@@ -130,6 +130,14 @@ export function renderReviewHandoff(input: {
   if (changed("history")) lines.push("", ...historyChangeLines(facts, read, part("history")));
   if (changed("validation"))
     lines.push("", ...validationChangeLines(facts, read, part("validation")));
+  if (changed("outcomes"))
+    lines.push(
+      "",
+      // i18n-exempt: the changed assignment is served to the reviewer model.
+      ...(part("outcomes").length
+        ? part("outcomes")
+        : ["No declared outcomes remain in this assignment."]),
+    );
   if (changed("proofFiles")) lines.push("", ...part("proofFiles"));
   if (changed("report"))
     lines.push(

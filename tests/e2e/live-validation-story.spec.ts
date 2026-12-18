@@ -10,6 +10,7 @@ import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
+import { MAXIMIZE_LABEL } from "../../src/renderer/src/design/cards/cardSizeWords";
 import { fileSizeWords } from "../../src/shared/attachments";
 import { liveValidationLine } from "../../src/shared/liveValidationSummary";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -19,9 +20,10 @@ import { seedRepo } from "./githubStub";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { heroShot, regionShot, windowShot } from "./pictures";
-import { expandDock, openGroup, pressRow, recordFrame } from "./rails";
+import { expandDock, openGroup, openRecord, pressRow, recordCard, recordFrame } from "./rails";
 import { MOCK_GITHUB_STORY } from "./scenarios/changeStory";
-import { expectNoCard, noteDone, shownCard } from "./stack";
+import { seedOutcomeRecord } from "./scenarios/outcomeRecord";
+import { expectNoCard, noteDone, shownCard, shownEntry, stageAtRest } from "./stack";
 import { pressKey } from "./windowKeys";
 
 /** The words this journey gives its kept log, which name its line and the reader. */
@@ -136,7 +138,27 @@ test("a saved story shows its recorded scenarios and opens their kept evidence",
       assignment: { head, revision: 1, scenarioRevision: 1, effects: [] },
     },
   );
-  seedDelivery(tasks, id, { headSha: head, validationHead: head });
+  const privateExcerpt = "Keep the preview-only annotation out of the saved reading.";
+  const privateSource = "private-preview-reading-source";
+  seedDelivery(tasks, id, {
+    headSha: head,
+    validationHead: head,
+    archivedOutcomes: {
+      source: { taskId: id, key: tasks.get(id)!.key, cardId: "reading-plan", partId: "reading" },
+      sourceToken: privateSource,
+      filingConflict: false,
+      items: [
+        {
+          id: "private-reading",
+          goalQuote: privateExcerpt,
+          needsReconciliation: false,
+          checks: [],
+        },
+      ],
+      bindings: [],
+    },
+  });
+  expect(tasks.get(id)?.delivery?.archivedOutcomes?.items[0]?.goalQuote).toBe(privateExcerpt);
   const presentations = new ChangePresentations({
     tasks,
     mediaDir: () => media,
@@ -175,6 +197,8 @@ test("a saved story shows its recorded scenarios and opens their kept evidence",
     expect(description).toContain("Passed live");
     expect(description).toContain("1 of 1 scenarios driven live in the product");
     expect(description).not.toContain(transcript);
+    expect(description).not.toContain(privateExcerpt);
+    expect(description).not.toContain(privateSource);
     const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
     if (evidence) writeFileSync(join(evidence, `${host}-validation.md`), description);
   }
@@ -269,6 +293,60 @@ test("a saved story shows its recorded scenarios and opens their kept evidence",
       await pressKey(validation.getByText("Open kept evidence", { exact: true }), "Enter");
       await regionShot(validation, join(evidence, "validation-record-after.png"));
     }
+  } finally {
+    await launched.close();
+  }
+});
+
+// INA-320: unreviewed live evidence must not be labeled Verified.
+test("Outcomes opens a filed promise's check and evidence with the keyboard", async () => {
+  test.setTimeout(120_000);
+  const {
+    userDataDir,
+    homeDir,
+    env,
+    task,
+    goal,
+    scenario,
+    note,
+    reopenedSourceToken,
+    sourceToken,
+  } = await seedOutcomeRecord();
+  expect(reopenedSourceToken).toBe(sourceToken);
+  const launched = await launchApp({ userDataDir, homeDir, withMockProvider: true, env });
+  try {
+    const { page, app } = launched;
+    await resizeWindow(app, page, { width: 1260, height: 900 });
+    await expandDock(page, "now");
+    await openGroup(page, "backlog");
+    const detail = await page.evaluate((id) => window.infinitary.tasks.detail(id), task.id);
+    expect(detail.outcomes?.items[0]?.status).toBe("observed");
+    await openRecord(page, task.key, task.id);
+    await shownEntry(page).getByRole("button", { name: MAXIMIZE_LABEL, exact: true }).click();
+    await stageAtRest(page);
+    const record = recordFrame(page);
+    const outcomes = record.locator('[data-record-section="outcomes"]');
+    await expect(outcomes).toBeHidden();
+    await pressKey(record.locator('[data-record-section="details"] > summary'), "Enter");
+    await expect(outcomes).toContainText(goal);
+    await expect(outcomes).toContainText("Observed live");
+    await expect(outcomes).not.toContainText("Verified");
+    const control = outcomes.getByRole("button", { name: scenario.action });
+    await pressKey(control, "Enter");
+    await expect(record.locator('[data-validation-check="reopen"]')).toBeFocused();
+    const transcriptControl = outcomes
+      .locator("summary")
+      .filter({ hasText: "Reopened reading transcript" });
+    await expect(outcomes.locator("pre")).toHaveCount(0);
+    await pressKey(transcriptControl, "Enter");
+    await expect(outcomes.locator("pre")).toContainText(note);
+    await pressKey(transcriptControl, "Enter");
+    await expect(outcomes.locator("pre")).toHaveCount(0);
+    const evidenceDir = process.env.INFINITARY_TASK_EVIDENCE_DIR;
+    if (evidenceDir) await regionShot(recordCard(page), join(evidenceDir, "info-more-after.png"));
+    const heroDir = process.env.OUTCOMES_HERO_DIR;
+    if (heroDir)
+      await heroShot(app, page, { region: outcomes, name: "plan-outcome-evidence", dir: heroDir });
   } finally {
     await launched.close();
   }

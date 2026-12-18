@@ -4945,6 +4945,7 @@
     <string name="recordLabelKnowledgeUsed">Использованные знания</string>
     <string name="recordLabelLiveValidation">Проверка вживую</string>
     <string name="recordLabelMore">Ещё</string>
+    <string name="recordLabelOutcomes">Результаты</string>
     <string name="recordLandsCare">тщательность: %1$s</string>
     <string name="recordLandsMerged">слито</string>
     <string name="recordMergingAsksFirst">Сначала спрашивает</string>
@@ -4982,11 +4983,23 @@
         <item quantity="many">знания: %1$s</item>
         <item quantity="other">знания: %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">результаты</string>
     <string name="recordMoreValidation">проверка вживую</string>
     <string name="recordMoveCancelling">Перенос отменяется: задача останется на компьютере %1$s, как только компьютер %1$s это подтвердит. Сообщения для неё подождут до тех пор.</string>
     <string name="recordMoveKeepsWorking">До тех пор она продолжает работу.</string>
     <string name="recordMoveMessagesWait">Сообщения для неё подождут, пока она не откроется там.</string>
     <string name="recordOpenKeptEvidence">Открыть сохранённые свидетельства</string>
+    <string name="recordOutcomeAcceptedGap">Пробел принят</string>
+    <string name="recordOutcomeConflict">Последние решения противоречат зарегистрированной части. Первому помощнику нужно их согласовать.</string>
+    <string name="recordOutcomeEvidenceUnavailable">Сохранённое доказательство недоступно: %1$s</string>
+    <string name="recordOutcomeFailed">Проверка не пройдена</string>
+    <string name="recordOutcomeNoCheck">Обязательная проверка не привязана.</string>
+    <string name="recordOutcomeNotTested">Не проверено</string>
+    <string name="recordOutcomeObserved">Наблюдалось в работе</string>
+    <string name="recordOutcomeReconcile">Этот фрагмент больше не определяет однозначное место в текущей цели.</string>
+    <string name="recordOutcomeSource">План %1$s · Часть %2$s</string>
+    <string name="recordOutcomeStale">Нужна повторная проверка</string>
+    <string name="recordOutcomeVerified">Подтверждено</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="one">%1$s закрытая часть</item>
         <item quantity="few">%1$s закрытые части</item>

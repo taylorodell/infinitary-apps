@@ -34,10 +34,10 @@
   [data-validation-rows] th:nth-child(1) { width: 32%; }
   [data-validation-rows] th:nth-child(2) { width: 20%; }
   [data-validation-rows] .words { margin: 0; }
-  [data-validation-rows] pre { white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-sm) var(--font-mono); }
-  [data-validation-rows] figure { margin: var(--space-2) 0; }
-  [data-validation-rows] figcaption { color: var(--fg-3); font-size: var(--text-sm); }
-  [data-validation-rows] img { display: block; max-width: 100%; height: auto; }
+  :is([data-outcome-list], [data-validation-rows]) pre { white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-sm) var(--font-mono); }
+  :is([data-outcome-list], [data-validation-rows]) figure { margin: var(--space-2) 0; }
+  :is([data-outcome-list], [data-validation-rows]) figcaption { color: var(--fg-3); font-size: var(--text-sm); }
+  :is([data-outcome-list], [data-validation-rows]) img { display: block; max-width: 100%; height: auto; }
   .rows { display: flex; flex-direction: column; gap: 2px; }
   details.row, details.earlier { margin: 0; border: 0; border-radius: 0; padding: 0; background: none; }
   details.row > summary::before, details.earlier > summary::before { content: none; display: none; }
@@ -149,6 +149,12 @@
               <p class="verdict" data-record-knowledge-more hidden></p>
             </div>
           </details>
+          <section data-record-section="outcomes" hidden>
+            <h3 class="label" data-record-word="recordLabelOutcomes">Outcomes</h3>
+            <p class="words" data-outcome-source></p>
+            <p class="words" data-outcome-conflict data-record-word="recordOutcomeConflict" hidden></p>
+            <ul class="rows" data-outcome-list></ul>
+          </section>
           <section data-record-section="validation" hidden>
             <h3 class="label" data-record-word="recordLabelLiveValidation">Live validation</h3>
             <p class="goal" data-validation-label></p>

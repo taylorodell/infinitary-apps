@@ -621,6 +621,7 @@ it.each([false, true])(
         (id) => cards.newestForTask(id)?.body,
         (id) => cards.resolvedSince(0, 1, () => true, id)[0],
       );
+      expect(result.rows[0]).not.toHaveProperty("outcomes");
       const original = structuredClone(result.rows);
       const text = renderTaskOverview(result);
       expect(text).not.toContain("$ref");

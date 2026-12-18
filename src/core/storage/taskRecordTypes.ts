@@ -16,6 +16,7 @@ import type { ReviewRisk, ReviewVerdict } from "@shared/rigor";
 import type { RiskAssessment } from "@shared/risk";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { LevelWaitCause } from "@shared/taskHold";
+import type { ArchivedOutcomeFacts } from "@shared/taskOutcomes";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { ReviewFrom, RunChecks, TaskDeliveryMode } from "@shared/tasks";
 import type { IntegrationAllowance, IntegrationDecline, WriteAsk } from "@shared/writeAsk";
@@ -480,6 +481,8 @@ export type PlanCritiqueRun = {
 
 /** Delivery facts, as they become known (check_pr_ci, land, merge-pr, review). */
 export type TaskDelivery = {
+  /** Inert declarations and bindings from a JSONL import, never live proof. */
+  archivedOutcomes?: ArchivedOutcomeFacts;
   /** A prepared task's publication target, independent of later project route choices. */
   publicationOrigin?: string;
   /** Credential-free push transport captured with the task's publication route. */

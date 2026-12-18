@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { STANDING_WORDS_FROM } from "./holds";
+import { planOutcomeIdSchema } from "./planParts";
 import { reviewFindingSchema, reviewRiskSchema } from "./rigor";
 
 /** Careful's closed facts. Judgment belongs to the builder and reviewer, never a prose parser. */
@@ -269,12 +270,20 @@ export const validationRequestSchema = z.discriminatedUnion("kind", [
   validationCheckSchema,
 ]);
 export type ValidationRequest = z.infer<typeof validationRequestSchema>;
+export const validationOutcomeLinkSchema = z.object({
+  outcomeId: planOutcomeIdSchema,
+  sourceToken: z.string().regex(/^[a-f0-9]{64}$/),
+  scenarioIds: z.array(id).min(1).max(100),
+});
+export type ValidationOutcomeLink = z.infer<typeof validationOutcomeLinkSchema>;
+
 export const validationPlanSchema = z.object({
   kind: z.literal("plan"),
   /** Compare-and-set, including zero for a task's first scenario set. */
   previousRevision: revision,
   reason: words,
   scenarios: z.array(validationScenarioSchema).max(100),
+  outcomeLinks: z.array(validationOutcomeLinkSchema).max(40).optional(),
 });
 export const validationDecisionSchema = z.object({
   kind: z.literal("decision"),
@@ -361,6 +370,7 @@ export const liveValidationSchema = z.object({
       revision,
       reason: words,
       scenarios: z.array(validationScenarioSchema),
+      outcomeLinks: z.array(validationOutcomeLinkSchema).optional(),
       at: z.number(),
     }),
   ),

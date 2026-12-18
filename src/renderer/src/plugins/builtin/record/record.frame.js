@@ -1033,16 +1033,18 @@
     // Part of, Waits on, Holds up and Parts are the Info tab's rows of keys, above the goal.
     factsEl.replaceChildren(...facts);
     const validation = Boolean(current.liveValidation);
+    const outcomes = Boolean(current.outcomes);
     const used = uses?.state === "ready" ? uses.total : 0;
     morePreviewEl.textContent = [
       ...(used > 0 ? [word("recordMoreKnowledge", { count: used })] : []),
+      ...(outcomes ? [word("recordMoreOutcomes")] : []),
       ...(validation ? [word("recordMoreValidation")] : []),
       ...(current.repo?.branch ? [word("recordMoreBranch")] : []),
       ...(current.repo?.into ? [word("recordMoreGoesInto")] : []),
       ...(current.runsOn?.reason ? [word("recordMoreComputerChoice")] : []),
       ...(policies || lands.length > 0 ? [word("recordMoreDelivery")] : []),
     ].join(" · ");
-    section("details", facts.length > 0 || used > 0 || validation);
+    section("details", facts.length > 0 || used > 0 || outcomes || validation);
   }
 
   /**
@@ -1059,6 +1061,13 @@
     const tag = focused.tagName;
     const key = focused.getAttribute("data-inf-task");
     const text = focused.textContent;
+    const outcomeCheck = focused
+      .closest("[data-outcome-check]")
+      ?.getAttribute("data-outcome-check");
+    const outcomeProof = focused
+      .closest("[data-outcome-proof]")
+      ?.getAttribute("data-outcome-proof");
+    const validationCheck = focused.getAttribute("data-validation-check");
     const scenario = focused
       .closest("[data-validation-scenario]")
       ?.getAttribute("data-validation-scenario");
@@ -1068,14 +1077,23 @@
     const part = focused.closest("[data-record-section]") ?? root;
     const controls = () =>
       [...part.querySelectorAll(tag)].filter((node) =>
-        scenario
-          ? node.closest("[data-validation-scenario]")?.getAttribute("data-validation-scenario") ===
-            scenario
-          : source
-            ? node
-                .closest("[data-record-source-details]")
-                ?.getAttribute("data-record-source-details") === source
-            : node.getAttribute("data-inf-task") === key && node.textContent === text,
+        outcomeProof
+          ? node.closest("[data-outcome-proof]")?.getAttribute("data-outcome-proof") ===
+            outcomeProof
+          : outcomeCheck
+            ? node.closest("[data-outcome-check]")?.getAttribute("data-outcome-check") ===
+              outcomeCheck
+            : validationCheck
+              ? node.getAttribute("data-validation-check") === validationCheck
+              : scenario
+                ? node
+                    .closest("[data-validation-scenario]")
+                    ?.getAttribute("data-validation-scenario") === scenario
+                : source
+                  ? node
+                      .closest("[data-record-source-details]")
+                      ?.getAttribute("data-record-source-details") === source
+                  : node.getAttribute("data-inf-task") === key && node.textContent === text,
       );
     return { controls, turn: controls().indexOf(focused) };
   }
@@ -1155,6 +1173,8 @@
         summary.textContent = word("recordOpenKeptEvidence");
         const tr = document.createElement("tr");
         const action = document.createElement("td");
+        action.tabIndex = -1;
+        action.setAttribute("data-validation-check", row.id);
         action.textContent = row.supplementary
           ? word("recordValidationSupplementary", { action: row.action })
           : row.action;
@@ -1174,36 +1194,164 @@
         reason.className = "words";
         reason.textContent = row.reason;
         body.append(reason);
-        for (const proof of row.evidence) {
-          const figure = document.createElement("figure");
-          const caption = document.createElement("figcaption");
-          caption.textContent = proof.description;
-          figure.append(caption);
-          if (proof.text !== undefined) {
-            const text = document.createElement("pre");
-            text.textContent = proof.text;
-            figure.append(text);
-          } else if (proof.media && proof.picture) {
-            // The shared bridge opens recordings in the host's viewer, never
-            // the opaque frame, where Chromium refuses their served URL.
-            figure.setAttribute("data-inf-demo", proof.media);
-            if (proof.durationMs)
-              figure.setAttribute("data-inf-demo-duration", String(proof.durationMs));
-            const image = document.createElement("img");
-            image.src = proof.picture;
-            image.alt = proof.description;
-            figure.append(image);
-          } else if (proof.picture) {
-            const image = document.createElement("img");
-            image.src = proof.picture;
-            image.alt = proof.description;
-            figure.append(image);
-          }
-          body.append(figure);
-        }
+        for (const proof of row.evidence) body.append(proofFigure(proof));
         detail.append(summary, body);
         if (row.evidence.length) evidence.append(detail);
         return tr;
+      }),
+    );
+  }
+
+  /** @param {NonNullable<Detail["outcomeEvidence"]>[string]} proof */
+  function proofFigure(proof) {
+    const figure = document.createElement("figure");
+    const caption = document.createElement("figcaption");
+    caption.textContent = proof.description;
+    figure.append(caption);
+    if (proof.text !== undefined) {
+      const text = document.createElement("pre");
+      text.textContent = proof.text;
+      figure.append(text);
+    } else if (proof.media && proof.picture) {
+      // The shared bridge opens recordings in the host's viewer, never
+      // the opaque frame, where Chromium refuses their served URL.
+      figure.setAttribute("data-inf-demo", proof.media);
+      if (proof.durationMs) figure.setAttribute("data-inf-demo-duration", String(proof.durationMs));
+      const image = document.createElement("img");
+      image.src = proof.picture;
+      image.alt = proof.description;
+      figure.append(image);
+    } else if (proof.picture) {
+      const image = document.createElement("img");
+      image.src = proof.picture;
+      image.alt = proof.description;
+      figure.append(image);
+    }
+    return figure;
+  }
+
+  const outcomeWords = {
+    "not-tested": "recordOutcomeNotTested",
+    stale: "recordOutcomeStale",
+    failed: "recordOutcomeFailed",
+    "accepted-gap": "recordOutcomeAcceptedGap",
+    observed: "recordOutcomeObserved",
+    verified: "recordOutcomeVerified",
+  };
+  let paintedOutcomes = "";
+  let outcomesTask = "";
+  /** @param {Detail} current */
+  function paintOutcomes(current) {
+    const value = current.outcomes;
+    section("outcomes", Boolean(value));
+    const list = must(document.querySelector("[data-outcome-list]"));
+    if (!value) {
+      paintedOutcomes = "";
+      list.replaceChildren();
+      return;
+    }
+    const serialized = JSON.stringify([current.id, value, current.outcomeEvidence]);
+    if (paintedOutcomes === serialized) return;
+    const opens = new Set(
+      outcomesTask === current.id
+        ? [...list.querySelectorAll("details[open]")].map((node) =>
+            node.getAttribute("data-outcome-proof"),
+          )
+        : [],
+    );
+    paintedOutcomes = serialized;
+    outcomesTask = current.id;
+    const source = must(document.querySelector("[data-outcome-source]"));
+    source.textContent = word("recordOutcomeSource", {
+      key: value.source.key,
+      part: value.source.partId,
+    });
+    const conflict = must(document.querySelector("[data-outcome-conflict]"));
+    conflict.toggleAttribute("hidden", !value.filingConflict);
+    list.replaceChildren(
+      ...value.items.map((item) => {
+        const row = document.createElement("li");
+        const heading = document.createElement("strong");
+        heading.textContent = item.goalQuote;
+        const result = document.createElement("p");
+        result.className = "count";
+        result.textContent = word(outcomeWords[item.status]);
+        row.append(heading, result);
+        if (
+          item.needsReconciliation ||
+          !item.checks.length ||
+          !item.checks.some((check) => check.current && check.required)
+        ) {
+          const reason = document.createElement("p");
+          reason.className = "words";
+          reason.textContent = word(
+            item.needsReconciliation ? "recordOutcomeReconcile" : "recordOutcomeNoCheck",
+          );
+          row.append(reason);
+        }
+        for (const check of item.checks) {
+          const line = document.createElement("div");
+          line.setAttribute(
+            "data-outcome-check",
+            `${item.id}:${check.id}:${check.current ? "current" : "history"}`,
+          );
+          const target = [...document.querySelectorAll("[data-validation-check]")].find(
+            (element) => element.getAttribute("data-validation-check") === check.id,
+          );
+          if (check.current && target instanceof HTMLElement) {
+            const go = document.createElement("button");
+            go.type = "button";
+            go.textContent = check.action;
+            go.addEventListener("click", () => {
+              const next = [...document.querySelectorAll("[data-validation-check]")].find(
+                (element) => element.getAttribute("data-validation-check") === check.id,
+              );
+              if (next instanceof HTMLElement) next.focus();
+            });
+            line.append(go);
+          } else {
+            const action = document.createElement("span");
+            action.textContent = check.action;
+            line.append(action);
+          }
+          const account = document.createElement("p");
+          account.className = "words";
+          account.textContent = [word(outcomeWords[check.status]), check.reason]
+            .filter(Boolean)
+            .join(" · ");
+          line.append(account);
+          for (const ref of check.evidence) {
+            const proof = current.outcomeEvidence?.[`${ref.runRevision}:${ref.id}`];
+            if (!ref.available || !proof) {
+              const unavailable = document.createElement("p");
+              unavailable.className = "words";
+              unavailable.textContent = word("recordOutcomeEvidenceUnavailable", {
+                name: ref.description,
+              });
+              line.append(unavailable);
+              continue;
+            }
+            const details = document.createElement("details");
+            details.className = "row";
+            const key = `${item.id}:${check.id}:${check.current ? "current" : "history"}:${ref.runRevision}:${ref.id}`;
+            details.setAttribute("data-outcome-proof", key);
+            details.open = opens.has(key);
+            const summary = document.createElement("summary");
+            summary.textContent = ref.description;
+            details.append(summary);
+            const paintProof = () => {
+              if (details.open && details.childElementCount === 1)
+                details.append(proofFigure(proof));
+              if (!details.open && details.lastElementChild !== summary)
+                details.lastElementChild?.remove();
+            };
+            details.addEventListener("toggle", paintProof);
+            paintProof();
+            line.append(details);
+          }
+          row.append(line);
+        }
+        return row;
       }),
     );
   }
@@ -1219,6 +1367,7 @@
     // The filing, the attention sentence, the goal and the captain's words
     // are the window's, above this body (INF-2261).
     paintValidation(current);
+    paintOutcomes(current);
     paintCards(current.cards);
     paintUses();
 

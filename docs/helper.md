@@ -919,6 +919,9 @@ Only what a tool must do first stays written beside its forwarder or answer: a c
 A crewmate tool the home never serves here is listed in `HOME_ONLY_TOOLS` (`src/core/pi/crewmateTaskTools.ts`) with why, and the build fails for a tool in neither list (`CrewmateToolPlaces`) and for a callback field its request has no place for, a callback taking another count of arguments than its request carries plus the tool's cancellation or ending in anything but that cancellation, and a carried name that is not a request field (`PlacedToolFieldCoverage`), naming the request and the fault.
 So a new tool takes its definition, its entry and the home's callback, and a new field takes its place in the entry's schema, with a minor contract change (`src/shared/contract-changes/README.md`) and, where an older home would drop it, a refusal here until the home lists that change.
 
+A home must list `declared-task-outcomes` before a helper sends a plan card with outcome declarations or a validation-plan report with outcome links.
+The helper otherwise refuses the write before anything is sent, so an older home cannot keep only part of the declaration.
+
 ### The session there
 
 The home holds a conversation here through `PlacedSession` (`src/core/placed/placedSession.ts`), a `ModelSession` whose every control is an order, and opens it with the spec `askedSpec` builds (`src/core/placed/placedSpecs.ts`).

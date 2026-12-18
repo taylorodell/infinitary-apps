@@ -60,6 +60,7 @@ export function pushConditionLine(validation: LiveValidation | undefined): strin
  * names the task and relays the captain's words; it writes none of this.
  */
 export type ReviewBriefFacts = {
+  outcomes?: import("@shared/taskOutcomes").TaskOutcomes;
   validation?: LiveValidation;
   proofFiles?: { run: number; id: string; file: string; poster?: string }[];
   builderTitle: string;
@@ -402,6 +403,7 @@ export type ReviewBriefPartKey =
   | "validationRules"
   | "pushCondition"
   | "validation"
+  | "outcomes"
   | "proofFiles"
   | "report"
   | "evidence"
@@ -591,6 +593,17 @@ export function reviewBriefParts(
     },
     { key: "pushCondition", lines: [pushConditionLine(facts.validation)] },
     { key: "validation", lines: assignedValidationLines(facts.validation) },
+    {
+      key: "outcomes",
+      lines: facts.outcomes
+        ? [
+            // i18n-exempt: private review assignment served to a model.
+            `Declared plan outcomes (private task facts): ${JSON.stringify(facts.outcomes)}`,
+            // i18n-exempt: private review assignment served to a model.
+            "Judge each current binding against the original request, filed scope and the check's adverse case. Do not count a prior binding as current proof.",
+          ]
+        : [],
+    },
     {
       key: "proofFiles",
       lines: [

@@ -724,6 +724,9 @@ export function startPlan(
           at: Date.now(),
           tasks: {},
           changes: [...input.changes],
+          ...(chain.parts.some((part) => part.outcomes?.length)
+            ? { declaredSteps: offer.actions }
+            : {}),
           parts: resolved.parts,
         };
         tasks.delivery.declareRequiredActions(

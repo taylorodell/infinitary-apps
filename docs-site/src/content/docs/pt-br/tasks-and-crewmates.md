@@ -11,7 +11,7 @@ source:
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
+    "6b2899d141e49c84"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -162,6 +162,9 @@ Ele também conta o trabalho aberto sob uma parte concluída, como as construç�
 
 Quando você aprova um plano de duas ou mais partes que não está sob nenhuma outra tarefa, as partes dele são registradas sob o próprio plano.
 O plano continua encerrado como respondido, e fixá-lo mantém as partes abertas dele juntas sob ele em **Fixadas**.
+
+Se o plano declarar resultados para esta parte, abra **Informações → Mais → Resultados** para ver os compromissos, as verificações vinculadas e as evidências guardadas.
+Uma observação ao vivo só é verificada quando uma revisão independente aceita a evidência para a versão atual.
 
 ## Etiquetas {#tags}
 

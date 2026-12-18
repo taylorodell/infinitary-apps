@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type PlanEvent, planEventSchema } from "./planEvent";
+import type { RequiredAction } from "./requiredActions";
 import { isAnswerKind, KINDS_BY_DELIVERABLE } from "./routingPolicy";
 import { shortTitleRefusal, TASK_TITLE_MAX } from "./taskTitle";
 
@@ -85,49 +86,88 @@ const shortTitleSchema = z
     if (refused) context.addIssue({ code: "custom", message: refused });
   });
 
-export const planPartSchema = z.object({
-  id: partIdSchema,
-  title: z.string().trim().min(1).max(TASK_TITLE_MAX),
-  short_title: shortTitleSchema.optional(),
-  goal: z.string().trim().min(1).max(PLAN_PART_GOAL_MAX),
-  /** The project's name or id; the plan's own when absent. */
-  repo: z.string().trim().min(1).max(200).optional(),
-  /**
-   * What the part delivers (`PLAN_PART_KINDS`). A new card names it
-   * (`missingKindRefusal`); a chain saved before kinds were asked for files a
-   * part with none as implement (docs/saved-data-compatibility.md, "Plan
-   * parts saved without a kind").
-   */
-  kind: planPartKindSchema.optional(),
-  /**
-   * Filed only when the captain's answer to this question holds one of these
-   * values. `careful` is what cards saved before careful review moved to each
-   * part's row (`review`) declared; nothing reads it, since those cards took
-   * the tick reading once (`stampPlanChainTicks`), and emit_card refuses it
-   * on a new card (`checkPlanDeclaration`).
-   */
-  when: z
-    .object({
-      question: z.string().min(1).max(64),
-      values: z.array(z.string().min(1).max(200)).min(1).max(20),
-      careful: z.array(z.string().min(1).max(200)).max(20).optional(),
-    })
-    .refine((when) => (when.careful ?? []).every((value) => when.values.includes(value)), {
-      // i18n-exempt: served only to the model that declares the chain
-      message: "each when.careful value must also be one of when.values",
-    })
-    .optional(),
-  needs: z.array(planNeedSchema).max(20),
-  /**
-   * The planner's reason to recommend a careful review of this part: its
-   * row's careful tick arrives ticked and marked recommended, with these
-   * words under it (`planPartsStrip`).
-   */
-  review: z.string().trim().min(1).max(300).optional(),
-  /** The part starts only once this event came, and its needs are met. */
-  waits_for: planEventSchema.optional(),
-  ...planTagWaitShape,
+export const planOutcomeIdSchema = partIdSchema;
+export const planOutcomeSchema = z.object({
+  id: planOutcomeIdSchema,
+  goalQuote: z.string().min(1).max(PLAN_PART_GOAL_MAX),
 });
+export type PlanOutcome = z.infer<typeof planOutcomeSchema>;
+
+export function uniqueGoalQuote(goal: string, quote: string): boolean {
+  if (!quote.trim()) return false;
+  const first = goal.indexOf(quote);
+  return first >= 0 && goal.indexOf(quote, first + 1) === -1;
+}
+
+export const planPartSchema = z
+  .object({
+    id: partIdSchema,
+    title: z.string().trim().min(1).max(TASK_TITLE_MAX),
+    short_title: shortTitleSchema.optional(),
+    goal: z.string().trim().min(1).max(PLAN_PART_GOAL_MAX),
+    /** The project's name or id; the plan's own when absent. */
+    repo: z.string().trim().min(1).max(200).optional(),
+    /**
+     * What the part delivers (`PLAN_PART_KINDS`). A new card names it
+     * (`missingKindRefusal`); a chain saved before kinds were asked for files a
+     * part with none as implement (docs/saved-data-compatibility.md, "Plan
+     * parts saved without a kind").
+     */
+    kind: planPartKindSchema.optional(),
+    /**
+     * Filed only when the captain's answer to this question holds one of these
+     * values. `careful` is what cards saved before careful review moved to each
+     * part's row (`review`) declared; nothing reads it, since those cards took
+     * the tick reading once (`stampPlanChainTicks`), and emit_card refuses it
+     * on a new card (`checkPlanDeclaration`).
+     */
+    when: z
+      .object({
+        question: z.string().min(1).max(64),
+        values: z.array(z.string().min(1).max(200)).min(1).max(20),
+        careful: z.array(z.string().min(1).max(200)).max(20).optional(),
+      })
+      .refine((when) => (when.careful ?? []).every((value) => when.values.includes(value)), {
+        // i18n-exempt: served only to the model that declares the chain
+        message: "each when.careful value must also be one of when.values",
+      })
+      .optional(),
+    needs: z.array(planNeedSchema).max(20),
+    /**
+     * The planner's reason to recommend a careful review of this part: its
+     * row's careful tick arrives ticked and marked recommended, with these
+     * words under it (`planPartsStrip`).
+     */
+    review: z.string().trim().min(1).max(300).optional(),
+    /** The part starts only once this event came, and its needs are met. */
+    waits_for: planEventSchema.optional(),
+    outcomes: z.array(planOutcomeSchema).min(1).max(40).optional(),
+    ...planTagWaitShape,
+  })
+  .superRefine((part, context) => {
+    if (!part.outcomes) return;
+    const seen = new Set<string>();
+    function refuse(path: (string | number)[], message: string) {
+      context.addIssue({ code: "custom", path, message });
+    }
+    // i18n-exempt: declarations are checked for the planner, not displayed as app copy.
+    if (isAnswerPart(part)) refuse(["outcomes"], "Only a change part can declare outcomes.");
+    for (const [index, outcome] of part.outcomes.entries()) {
+      if (seen.has(outcome.id))
+        refuse(
+          ["outcomes", index, "id"],
+          // i18n-exempt: served to the model declaring the plan.
+          `Outcome ID ${outcome.id} must be unique within its part.`,
+        );
+      seen.add(outcome.id);
+      if (!uniqueGoalQuote(part.goal, outcome.goalQuote))
+        refuse(
+          ["outcomes", index, "goalQuote"],
+          // i18n-exempt: served to the model declaring the plan.
+          "Quote an exact, unique excerpt of the part goal.",
+        );
+    }
+  });
 export type PlanPart = z.infer<typeof planPartSchema>;
 
 /**
@@ -176,6 +216,7 @@ export type PlanChain = {
     at: number;
     tasks: Record<string, string>;
     changes: PlanChange[];
+    declaredSteps?: RequiredAction[];
     parts: PlanPart[];
   };
   /** The first mate heard once that the approved plan is not filed. */

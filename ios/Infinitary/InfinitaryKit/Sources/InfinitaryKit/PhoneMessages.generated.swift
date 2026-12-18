@@ -4117,6 +4117,7 @@ public enum PhoneMessages {
     public static func `recordLabelKnowledgeUsed`() -> String { PhoneWords.format("recordLabelKnowledgeUsed", []) }
     public static func `recordLabelLiveValidation`() -> String { PhoneWords.format("recordLabelLiveValidation", []) }
     public static func `recordLabelMore`() -> String { PhoneWords.format("recordLabelMore", []) }
+    public static func `recordLabelOutcomes`() -> String { PhoneWords.format("recordLabelOutcomes", []) }
     public static func `recordLandsCare`(`care`: String) -> String { PhoneWords.format("recordLandsCare", [`care`]) }
     public static func `recordLandsMerged`() -> String { PhoneWords.format("recordLandsMerged", []) }
     public static func `recordMergingAsksFirst`() -> String { PhoneWords.format("recordMergingAsksFirst", []) }
@@ -4149,11 +4150,23 @@ public enum PhoneMessages {
     public static func `recordMoreDelivery`() -> String { PhoneWords.format("recordMoreDelivery", []) }
     public static func `recordMoreGoesInto`() -> String { PhoneWords.format("recordMoreGoesInto", []) }
     public static func `recordMoreKnowledge`(`count`: Int) -> String { PhoneWords.format("recordMoreKnowledge", [`count`]) }
+    public static func `recordMoreOutcomes`() -> String { PhoneWords.format("recordMoreOutcomes", []) }
     public static func `recordMoreValidation`() -> String { PhoneWords.format("recordMoreValidation", []) }
     public static func `recordMoveCancelling`(`computer`: String) -> String { PhoneWords.format("recordMoveCancelling", [`computer`]) }
     public static func `recordMoveKeepsWorking`() -> String { PhoneWords.format("recordMoveKeepsWorking", []) }
     public static func `recordMoveMessagesWait`() -> String { PhoneWords.format("recordMoveMessagesWait", []) }
     public static func `recordOpenKeptEvidence`() -> String { PhoneWords.format("recordOpenKeptEvidence", []) }
+    public static func `recordOutcomeAcceptedGap`() -> String { PhoneWords.format("recordOutcomeAcceptedGap", []) }
+    public static func `recordOutcomeConflict`() -> String { PhoneWords.format("recordOutcomeConflict", []) }
+    public static func `recordOutcomeEvidenceUnavailable`(`name`: String) -> String { PhoneWords.format("recordOutcomeEvidenceUnavailable", [`name`]) }
+    public static func `recordOutcomeFailed`() -> String { PhoneWords.format("recordOutcomeFailed", []) }
+    public static func `recordOutcomeNoCheck`() -> String { PhoneWords.format("recordOutcomeNoCheck", []) }
+    public static func `recordOutcomeNotTested`() -> String { PhoneWords.format("recordOutcomeNotTested", []) }
+    public static func `recordOutcomeObserved`() -> String { PhoneWords.format("recordOutcomeObserved", []) }
+    public static func `recordOutcomeReconcile`() -> String { PhoneWords.format("recordOutcomeReconcile", []) }
+    public static func `recordOutcomeSource`(`key`: String, `part`: String) -> String { PhoneWords.format("recordOutcomeSource", [`key`, `part`]) }
+    public static func `recordOutcomeStale`() -> String { PhoneWords.format("recordOutcomeStale", []) }
+    public static func `recordOutcomeVerified`() -> String { PhoneWords.format("recordOutcomeVerified", []) }
     public static func `recordPartsClosedFold`(`count`: Int) -> String { PhoneWords.format("recordPartsClosedFold", [`count`]) }
     public static func `recordPartsCountBacklog`(`count`: Int) -> String { PhoneWords.format("recordPartsCountBacklog", [`count`]) }
     public static func `recordPartsCountIdle`(`count`: Int) -> String { PhoneWords.format("recordPartsCountIdle", [`count`]) }
@@ -11741,6 +11754,7 @@ extension PhoneWords {
         "recordLabelKnowledgeUsed": [],
         "recordLabelLiveValidation": [],
         "recordLabelMore": [],
+        "recordLabelOutcomes": [],
         "recordLandsCare": ["care"],
         "recordLandsMerged": [],
         "recordMergingAsksFirst": [],
@@ -11773,11 +11787,23 @@ extension PhoneWords {
         "recordMoreDelivery": [],
         "recordMoreGoesInto": [],
         "recordMoreKnowledge": ["count"],
+        "recordMoreOutcomes": [],
         "recordMoreValidation": [],
         "recordMoveCancelling": ["computer"],
         "recordMoveKeepsWorking": [],
         "recordMoveMessagesWait": [],
         "recordOpenKeptEvidence": [],
+        "recordOutcomeAcceptedGap": [],
+        "recordOutcomeConflict": [],
+        "recordOutcomeEvidenceUnavailable": ["name"],
+        "recordOutcomeFailed": [],
+        "recordOutcomeNoCheck": [],
+        "recordOutcomeNotTested": [],
+        "recordOutcomeObserved": [],
+        "recordOutcomeReconcile": [],
+        "recordOutcomeSource": ["key", "part"],
+        "recordOutcomeStale": [],
+        "recordOutcomeVerified": [],
         "recordPartsClosedFold": ["count"],
         "recordPartsCountBacklog": ["count"],
         "recordPartsCountIdle": ["count"],

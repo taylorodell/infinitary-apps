@@ -4447,6 +4447,7 @@
     <string name="recordLabelKnowledgeUsed">Kiến thức đã dùng</string>
     <string name="recordLabelLiveValidation">Kiểm chứng trực tiếp</string>
     <string name="recordLabelMore">Thêm</string>
+    <string name="recordLabelOutcomes">Kết quả</string>
     <string name="recordLandsCare">độ kỹ lưỡng: %1$s</string>
     <string name="recordLandsMerged">đã gộp</string>
     <string name="recordMergingAsksFirst">Hỏi trước</string>
@@ -4481,11 +4482,23 @@
     <plurals name="recordMoreKnowledge">
         <item quantity="other">kiến thức %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">kết quả</string>
     <string name="recordMoreValidation">kiểm chứng trực tiếp</string>
     <string name="recordMoveCancelling">Đang hủy việc di chuyển: tác vụ sẽ ở lại trên %1$s sau khi %1$s xác nhận. Tin nhắn gửi cho nó sẽ chờ đến lúc đó.</string>
     <string name="recordMoveKeepsWorking">Tác vụ vẫn tiếp tục làm việc cho đến lúc đó.</string>
     <string name="recordMoveMessagesWait">Tin nhắn gửi cho tác vụ sẽ chờ cho đến khi nó mở ở đó.</string>
     <string name="recordOpenKeptEvidence">Mở bằng chứng đã lưu</string>
+    <string name="recordOutcomeAcceptedGap">Đã chấp nhận phần chưa kiểm chứng</string>
+    <string name="recordOutcomeConflict">Các lựa chọn mới nhất mâu thuẫn với phần đã ghi nhận. Thuyền phó cần đối chiếu lại.</string>
+    <string name="recordOutcomeEvidenceUnavailable">Không thể mở bằng chứng đã lưu: %1$s</string>
+    <string name="recordOutcomeFailed">Thất bại</string>
+    <string name="recordOutcomeNoCheck">Chưa liên kết bước kiểm tra bắt buộc nào.</string>
+    <string name="recordOutcomeNotTested">Chưa kiểm thử</string>
+    <string name="recordOutcomeObserved">Đã quan sát trực tiếp</string>
+    <string name="recordOutcomeReconcile">Trích đoạn này không còn xác định được một vị trí duy nhất trong mục tiêu hiện tại.</string>
+    <string name="recordOutcomeSource">Kế hoạch %1$s · Phần %2$s</string>
+    <string name="recordOutcomeStale">Cần kiểm tra lại</string>
+    <string name="recordOutcomeVerified">Đã xác minh</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="other">%1$s phần đã đóng</item>
     </plurals>

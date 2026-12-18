@@ -11,7 +11,7 @@ source:
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
+    "6b2899d141e49c84"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -162,6 +162,9 @@ Dabei zählt sie auch die offene Arbeit unter einem fertigen Teil mit, etwa die 
 
 Wenn du einen Plan mit zwei oder mehr Teilen freigibst, der unter keiner anderen Aufgabe steht, werden seine Teile unter dem Plan selbst abgelegt.
 Der Plan bleibt als beantwortet geschlossen, und wenn du ihn anheftest, bleiben seine offenen Teile unter ihm in **Angeheftet** zusammen.
+
+Wenn der Plan Ergebnisse für diesen Teil angibt, findest du unter **Info → Mehr → Ergebnisse** die Zusagen, verknüpften Prüfungen und gespeicherten Nachweise.
+Eine Live-Beobachtung gilt erst als verifiziert, wenn eine unabhängige Prüfung den Nachweis für die aktuelle Version akzeptiert.
 
 ## Tags {#tags}
 

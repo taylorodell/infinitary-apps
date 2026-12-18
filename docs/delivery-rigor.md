@@ -1049,7 +1049,8 @@ The existing `report` tool keeps selected UTF-8 `.txt`, `.json` or `.log` transc
 It refuses any other kind of file by its extension, before any picture check, and refuses directories; selected text totals at most 1 MB, individual media at most 16 MB, and the selected proof at most 64 MB.
 The kept bytes live in the task's cards folder until the task record is purged, not in its seven-day evidence folder.
 Delivery rows contain only evidence metadata; validation events contain compact references, never the complete validation history or transcript bytes.
-The task record reads only bounded retained text for presentation; it does not read media or re-hash proof on each refresh.
+The task record reads only bounded retained text for presentation.
+It verifies Outcome evidence when its file identity changes, then reuses that result on refresh without rereading the media bytes.
 Review and delivery gates still re-read and verify every selected artifact without a cache.
 The home verifies incoming proof, gives a reviewer readable copies on its own computer, and rechecks digests at review, completion, publication and the final merge boundary.
 A changed transcript or a displayed attachment that does not name the kept bytes is refused.

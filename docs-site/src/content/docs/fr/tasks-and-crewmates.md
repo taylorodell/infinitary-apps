@@ -11,7 +11,7 @@ source:
   "#a-tasks-card":
     "4364e2928c2d27d5"
   "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
+    "6b2899d141e49c84"
   "#tags":
     "6bed00f97966b8f6"
   "#steering-a-crewmate":
@@ -162,6 +162,9 @@ Il compte aussi le travail ouvert sous une partie terminée, comme les réalisat
 
 Quand vous approuvez un plan de deux parties ou plus qui ne se trouve sous aucune autre tâche, ses parties sont classées sous le plan lui-même.
 Le plan reste fermé comme répondu, et l’épingler garde ses parties ouvertes ensemble sous lui dans **Épinglées**.
+
+Si le plan déclare des résultats pour cette partie, ouvrez **Infos → Plus → Résultats** pour voir les engagements, les vérifications liées et les preuves conservées.
+Une observation en direct n’est vérifiée que lorsqu’un examen indépendant accepte la preuve pour la version actuelle.
 
 ## Étiquettes {#tags}
 

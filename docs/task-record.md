@@ -980,7 +980,8 @@ The merge card presents the live-validation result, evidence and limitations bes
 The task-detail read keeps the shared Live validation verdict and counts with an open Scenario, Result and Evidence table and keyboard-openable retained files as supporting history under the Info tab's More row in the existing record frame.
 More starts closed, so validation does not displace the record's overview and ordinary rows.
 Delivery and timeline rows contain evidence metadata and compact references, never transcript bytes or a repeated copy of the complete validation state.
-The detail reader loads only bounded retained text for presentation, never media bytes or repeated proof hashes.
+The detail reader loads only bounded retained text for presentation.
+Outcome availability reuses verified file-identity facts while the kept file and its poster are unchanged.
 Digest verification remains uncached at review and delivery gates.
 Retained pictures and recording posters open the existing picture and demo viewer, with focus returning to their record control.
 Only media named by that record's retained proof may open, and playback requires the captain's press.
@@ -1052,3 +1053,15 @@ Only recorded events carry clock times: next read, check-back, reset or start ti
 The one other time is a fact that already happened: when background work started, shown in the task record (on the phone's record too) when it is known and no check-back owns the wait, in the header's status line or, where the record's attention section owns the wait, in that section, never on a tile and never as an estimate of when it ends.
 Past events say was due, not resumed; Backlog still requires Start, and a parent whose parts do its work never waits for a Start of its own (`taskWaitsOf`).
 Older homes without the optional projection retain the previous presentation.
+
+## Outcomes of a plan part
+
+When a plan declares outcomes for a change part, the part's record shows them in Info → More immediately above Live validation.
+Each outcome keeps the ID and exact goal excerpt the plan showed, and names its source plan and part.
+The builder links it to checks in the existing validation plan; the record derives the result instead of saving a progress tick.
+Open a linked check or its retained evidence with the keyboard.
+A live observation is not verified until independent review accepts that proof for the current version.
+A failed check, an accepted gap, a missing check or an older result is not a verified outcome.
+The keyed task read and later handoffs see the same private result; lists and public change stories do not get the plan's choices or goal excerpts.
+A JSONL export keeps the declaration identity, source revision, versioned links and historical evidence references, not the evidence files or any authorization.
+An imported record can show those facts, but it cannot present the old proof as available or verified.

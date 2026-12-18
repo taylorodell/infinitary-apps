@@ -114,6 +114,7 @@ const STORY_SQUASH_TEXT = contractChange("story-squash-text");
 
 /** A crewmate's steps filed at once (`card-steps-now.md`). */
 const CARD_STEPS_NOW = contractChange("card-steps-now");
+const DECLARED_TASK_OUTCOMES = contractChange("declared-task-outcomes");
 /** A plan card's parts past an older home's count (`plan-parts-uncapped.md`). */
 const PLAN_PARTS_UNCAPPED = contractChange("plan-parts-uncapped");
 /** What a home without `plan-parts-uncapped` reads of one plan card: its strict schema refuses more. */
@@ -231,6 +232,15 @@ export function toolCallbacks(
               `Card refused: ${HOME.the} runs an older Infinitary that files at most ${OLDER_HOME_PLAN_PARTS_MAX} parts of one plan, and this card declares ${card.planParts?.length}. Declare at most ${OLDER_HOME_PLAN_PARTS_MAX} parts here and the rest on a later plan card, or wait until it is updated.`,
             );
           }
+          if (
+            card.planParts?.some((part) => part.outcomes?.length) &&
+            !listsChange(options.homeChanges?.() ?? null, DECLARED_TASK_OUTCOMES)
+          ) {
+            // i18n-exempt: served to the crewmate as a tool refusal.
+            throw new Error(
+              `Card refused: ${HOME.the} runs an older Infinitary that cannot keep declared outcomes. Update the home before sending this plan.`,
+            );
+          }
           // An older home drops the mark and keeps the step for an approval that may never come.
           if (
             card.stepsNow?.length &&
@@ -338,90 +348,102 @@ export function toolCallbacks(
     onReport: (report, summary, declared, toolSignal) =>
       // An older home drops the waits and would take the report with none
       // recorded, so nothing is sent, proof and handed files included.
-      declared?.waitsOn?.length && !listsChange(options.homeChanges?.() ?? null, REPORT_WAITS_ON)
+      declared?.validation?.kind === "plan" &&
+      declared.validation.outcomeLinks?.length &&
+      !listsChange(options.homeChanges?.() ?? null, DECLARED_TASK_OUTCOMES)
         ? Promise.resolve(
-            // i18n-exempt: served to the crewmate as a tool answer
-            `Refused: ${HOME.the} runs an older Infinitary that cannot keep a ${appTool("report")}'s waits_on. Nothing was reported; ${appTool("report")} again without waits_on and name the tasks in your text.`,
+            // i18n-exempt: served to the crewmate as a tool refusal.
+            `Refused: ${HOME.the} runs an older Infinitary that cannot keep outcome links. Nothing was reported; update the home before linking the plan.`,
           )
-        : // An older home drops the stop and would send the change on to review.
-          declared?.stop && !listsChange(options.homeChanges?.() ?? null, CREW_STOP)
+        : declared?.waitsOn?.length &&
+            !listsChange(options.homeChanges?.() ?? null, REPORT_WAITS_ON)
           ? Promise.resolve(
               // i18n-exempt: served to the crewmate as a tool answer
-              `Refused: ${HOME.the} runs an older Infinitary that cannot keep a ${appTool("report")}'s stop. Nothing was reported; ${appTool("report")} again without stop, with needs_firstmate naming what says to pause, and end your turn.`,
+              `Refused: ${HOME.the} runs an older Infinitary that cannot keep a ${appTool("report")}'s waits_on. Nothing was reported; ${appTool("report")} again without waits_on and name the tasks in your text.`,
             )
-          : asks.withDeadline(
-              "inf:work:report",
-              async (signal) => {
-                if (declared?.validation?.kind === "run") {
-                  verifyKeptValidationEvidenceSync(
-                    declared.validation.evidence,
-                    folders.cards,
-                    asks.task,
-                  );
-                  for (const proof of declared.validation.evidence) {
-                    for (const file of [
-                      proof.file,
-                      ...(proof.posterFile ? [proof.posterFile] : []),
-                    ]) {
-                      if (file.includes("/") || !file.startsWith(`${asks.task}-`))
-                        throw new Error("That proof is not this task's.");
-                      const dot = file.lastIndexOf(".");
-                      const data = readFileSync(join(folders.cards, file));
-                      for (let offset = 0; offset < data.length; offset += CARD_MEDIA_PIECE_BYTES) {
-                        await asks.call(
-                          "inf:work:media",
-                          {
-                            callId: randomUUID(),
-                            id: file.slice(0, dot),
-                            extension: file.slice(dot + 1),
-                            offset,
-                            size: data.length,
-                            data: data
-                              .subarray(offset, offset + CARD_MEDIA_PIECE_BYTES)
-                              .toString("base64"),
-                          },
-                          signal,
-                        );
-                      }
-                    }
-                  }
-                }
-                // Each handed file goes home whole, a piece at a time, before the
-                // report that names it; its content is never logged here.
-                if (declared?.files && declared.files.length > 0) {
-                  const piece = Buffer.alloc(PLACED_COPY_CHUNK_BYTES);
-                  for (const handed of declared.files) {
-                    const fd = openSync(
-                      join(folders.temp, HANDOVER_OUT_DIR_NAME, handed.file),
-                      "r",
+          : // An older home drops the stop and would send the change on to review.
+            declared?.stop && !listsChange(options.homeChanges?.() ?? null, CREW_STOP)
+            ? Promise.resolve(
+                // i18n-exempt: served to the crewmate as a tool answer
+                `Refused: ${HOME.the} runs an older Infinitary that cannot keep a ${appTool("report")}'s stop. Nothing was reported; ${appTool("report")} again without stop, with needs_firstmate naming what says to pause, and end your turn.`,
+              )
+            : asks.withDeadline(
+                "inf:work:report",
+                async (signal) => {
+                  if (declared?.validation?.kind === "run") {
+                    verifyKeptValidationEvidenceSync(
+                      declared.validation.evidence,
+                      folders.cards,
+                      asks.task,
                     );
-                    try {
-                      for (let offset = 0; offset < handed.size; ) {
-                        const read = readSync(fd, piece, 0, piece.length, offset);
-                        if (!read) throw new Error("A handed file changed before it was sent.");
-                        await asks.call(
-                          "inf:work:handover-file",
-                          {
-                            callId: randomUUID(),
-                            file: handed.file,
-                            size: handed.size,
-                            sha256: handed.sha256,
-                            offset,
-                            data: piece.subarray(0, read).toString("base64"),
-                          },
-                          signal,
-                        );
-                        offset += read;
+                    for (const proof of declared.validation.evidence) {
+                      for (const file of [
+                        proof.file,
+                        ...(proof.posterFile ? [proof.posterFile] : []),
+                      ]) {
+                        if (file.includes("/") || !file.startsWith(`${asks.task}-`))
+                          throw new Error("That proof is not this task's.");
+                        const dot = file.lastIndexOf(".");
+                        const data = readFileSync(join(folders.cards, file));
+                        for (
+                          let offset = 0;
+                          offset < data.length;
+                          offset += CARD_MEDIA_PIECE_BYTES
+                        ) {
+                          await asks.call(
+                            "inf:work:media",
+                            {
+                              callId: randomUUID(),
+                              id: file.slice(0, dot),
+                              extension: file.slice(dot + 1),
+                              offset,
+                              size: data.length,
+                              data: data
+                                .subarray(offset, offset + CARD_MEDIA_PIECE_BYTES)
+                                .toString("base64"),
+                            },
+                            signal,
+                          );
+                        }
                       }
-                    } finally {
-                      closeSync(fd);
                     }
                   }
-                }
-                return String(await send("inf:work:report", [report, summary, declared], signal));
-              },
-              toolSignal,
-            ),
+                  // Each handed file goes home whole, a piece at a time, before the
+                  // report that names it; its content is never logged here.
+                  if (declared?.files && declared.files.length > 0) {
+                    const piece = Buffer.alloc(PLACED_COPY_CHUNK_BYTES);
+                    for (const handed of declared.files) {
+                      const fd = openSync(
+                        join(folders.temp, HANDOVER_OUT_DIR_NAME, handed.file),
+                        "r",
+                      );
+                      try {
+                        for (let offset = 0; offset < handed.size; ) {
+                          const read = readSync(fd, piece, 0, piece.length, offset);
+                          if (!read) throw new Error("A handed file changed before it was sent.");
+                          await asks.call(
+                            "inf:work:handover-file",
+                            {
+                              callId: randomUUID(),
+                              file: handed.file,
+                              size: handed.size,
+                              sha256: handed.sha256,
+                              offset,
+                              data: piece.subarray(0, read).toString("base64"),
+                            },
+                            signal,
+                          );
+                          offset += read;
+                        }
+                      } finally {
+                        closeSync(fd);
+                      }
+                    }
+                  }
+                  return String(await send("inf:work:report", [report, summary, declared], signal));
+                },
+                toolSignal,
+              ),
     onGithubRead: (input, signal) => {
       // An older home drops fields it does not know and would answer whole.
       if (

@@ -4779,6 +4779,7 @@
     <string name="recordLabelKnowledgeUsed">Conhecimento usado</string>
     <string name="recordLabelLiveValidation">Validação ao vivo</string>
     <string name="recordLabelMore">Mais</string>
+    <string name="recordLabelOutcomes">Resultados</string>
     <string name="recordLandsCare">cuidado: %1$s</string>
     <string name="recordLandsMerged">mesclada</string>
     <string name="recordMergingAsksFirst">Pergunta antes</string>
@@ -4815,11 +4816,23 @@
         <item quantity="many">conhecimento %1$s</item>
         <item quantity="other">conhecimento %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">resultados</string>
     <string name="recordMoreValidation">validação ao vivo</string>
     <string name="recordMoveCancelling">Cancelando a mudança: ela fica em %1$s quando %1$s confirmar. As mensagens para ela esperam até lá.</string>
     <string name="recordMoveKeepsWorking">Até lá, ela continua trabalhando.</string>
     <string name="recordMoveMessagesWait">As mensagens para ela esperam até que ela esteja aberta lá.</string>
     <string name="recordOpenKeptEvidence">Abrir a evidência guardada</string>
+    <string name="recordOutcomeAcceptedGap">Lacuna aceita</string>
+    <string name="recordOutcomeConflict">As escolhas mais recentes entram em conflito com a parte registrada. Seu imediato precisa conciliá-las.</string>
+    <string name="recordOutcomeEvidenceUnavailable">Evidência guardada indisponível: %1$s</string>
+    <string name="recordOutcomeFailed">Falhou</string>
+    <string name="recordOutcomeNoCheck">Nenhuma verificação obrigatória está vinculada.</string>
+    <string name="recordOutcomeNotTested">Não testado</string>
+    <string name="recordOutcomeObserved">Observado ao vivo</string>
+    <string name="recordOutcomeReconcile">Este trecho não identifica mais uma passagem única no objetivo atual.</string>
+    <string name="recordOutcomeSource">Plano %1$s · Parte %2$s</string>
+    <string name="recordOutcomeStale">Precisa de nova verificação</string>
+    <string name="recordOutcomeVerified">Verificado</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="one">%1$s parte encerrada</item>
         <item quantity="many">%1$s partes encerradas</item>

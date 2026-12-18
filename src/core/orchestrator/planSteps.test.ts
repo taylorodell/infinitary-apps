@@ -28,6 +28,7 @@ import {
   PRIVACY,
   plannerWithPlanCard,
   SIGN_IN,
+  savedPlanBuild,
   stepsOf,
   strip,
 } from "../../../tests/helpers/planCards";
@@ -626,30 +627,10 @@ describe("an approved plan's chain", () => {
   // The captain's choice on the plan chain's review: "this should behave as if i clicked
   // \"approve and build\" on the original card where i pressed \"save\"".
   describe("a saved plan's build", () => {
-    /** A plan saved with Save and defer, its saved build filed and the first mate's seat hooked. */
-    async function saved(declared: Record<string, unknown>, cannot?: string) {
-      const h = await plannerWithPlanCard(declared);
-      h.supervisor.cardActions.act(h.plan.id, "defer");
-      await tick();
-      const build = h.supervisor.intake.plan({
-        title: "Build the saved plan: Gemini sign-in",
-        intent: intentOf("plan a Google sign-in for Gemini plans"),
-        shape: { kind: "implement", basis: h.taskId },
-      });
-      h.supervisor.setFirstmateHooks({
-        notifyOp: (wake, origin, ref) =>
-          h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref),
-        firstmateCannotAnswer: () => cannot,
-        retryConverse: vi.fn(),
-      });
-      h.inbox.ack(h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.id));
-      const wakes = () => h.inbox.allFor(FIRSTMATE_RECIPIENT).map((row) => row.facts);
-      return { ...h, build, wakes };
-    }
     const TWO_PARTS = { parts: [PRIVACY, GUARD], required_actions: [] };
 
     it("gives way to the parts the first mate's start_plan files on the captain's Start", async () => {
-      const h = await saved(TWO_PARTS);
+      const h = await savedPlanBuild(TWO_PARTS);
       const waiter = h.supervisor.intake.plan({
         title: "Announce the sign-in",
         intent: intentOf("announce it"),
@@ -693,7 +674,7 @@ describe("an approved plan's chain", () => {
     });
 
     it("treats a drag to Queued as its Start", async () => {
-      const h = await saved(TWO_PARTS);
+      const h = await savedPlanBuild(TWO_PARTS);
       expect(h.supervisor.hostOps.runTaskOp(h.build.id, "queue-task")).toBeUndefined();
       await tick();
       expect(h.wakes()).toEqual([
@@ -707,7 +688,7 @@ describe("an approved plan's chain", () => {
     });
 
     it("starts nothing whole while the first mate cannot answer, or when its turn files nothing", async () => {
-      const h = await saved(TWO_PARTS, "your first mate is paused");
+      const h = await savedPlanBuild(TWO_PARTS, "your first mate is paused");
       h.supervisor.hostOps.runTaskOp(h.build.id, "start-task");
       await tick();
       expect(h.tasks.get(h.build.id)?.status).toBe("open");
@@ -727,7 +708,7 @@ describe("an approved plan's chain", () => {
     });
 
     it("keeps its Start on a plan of steps alone, whose steps do not build the plan", async () => {
-      const h = await saved({ required_actions: [GOOGLE_REQUEST] });
+      const h = await savedPlanBuild({ required_actions: [GOOGLE_REQUEST] });
       h.supervisor.hostOps.runTaskOp(h.build.id, "start-task");
       await tick();
       const [row] = h.inbox.allFor(FIRSTMATE_RECIPIENT);
@@ -741,7 +722,7 @@ describe("an approved plan's chain", () => {
     });
 
     it("stays open and unstarted when the close rule holds it, and the answer lists it", async () => {
-      const h = await saved(TWO_PARTS);
+      const h = await savedPlanBuild(TWO_PARTS);
       h.supervisor.intake.plan({
         title: "Draft the sign-in copy",
         intent: intentOf("draft it"),

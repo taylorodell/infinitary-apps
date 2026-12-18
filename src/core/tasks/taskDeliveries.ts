@@ -18,6 +18,7 @@ import {
   checkYesCovers,
   type KeptValidationInput,
   type LiveValidation,
+  type ValidationEvidence,
   validationConsentWords,
 } from "@shared/liveValidation";
 import { isForkReview } from "@shared/mergeReview";
@@ -44,6 +45,7 @@ import {
   withWriteAskOutcome,
 } from "@shared/writeAsk";
 import { zodRefusal } from "@shared/zodRefusal";
+import { CardStore } from "../storage/cardStore";
 import {
   currentChange,
   placeStories,
@@ -57,7 +59,12 @@ import {
   type PermissionField,
 } from "../storage/taskDeliveryFields";
 import { TURN_DECLARATION_FIELDS } from "../storage/taskExecutionStore";
-import type { CardRefusal, PendingSettleIntent, TaskDelivery } from "../storage/taskRecords";
+import type {
+  CardRefusal,
+  PendingSettleIntent,
+  TaskDelivery,
+  TaskRecord,
+} from "../storage/taskRecords";
 import { completionAllowed, TerminalComputerList } from "../terminalStep/terminalComputers";
 import { AfterMergeSteps } from "./afterMergeSteps";
 import { decideValidation, recordValidation } from "./liveValidation";
@@ -66,6 +73,7 @@ import { moveOwnBranch, type OwnBranchMove } from "./ownBranchMove";
 import { keptStepTag, stepWaits } from "./stepWaits";
 import { deliveryRetiredAtOrigin } from "./taskDeliveryRetire";
 import { TaskGraphRefusal } from "./taskGraph";
+import { outcomeLinkRefusal, readOutcomeSource, readTaskOutcomes } from "./taskOutcomes";
 import { TaskService } from "./taskService";
 import { type DeliveryObservation, keyOrId, type TaskWriter } from "./taskWriter";
 
@@ -110,6 +118,8 @@ export type ChangeEvidenceUpdate = Partial<
 export class TaskDeliveries {
   readonly terminalComputers = new TerminalComputerList();
   private readonly afterMerge: AfterMergeSteps;
+  private readonly outcomeCards: CardStore;
+  private outcomeEvidenceAvailable?: (taskId: string, item: ValidationEvidence) => boolean;
 
   constructor(
     private readonly writer: TaskWriter,
@@ -118,6 +128,25 @@ export class TaskDeliveries {
     this.afterMerge = new AfterMergeSteps(writer, tasks, (id, entry) =>
       this.recordAllowance(id, entry),
     );
+    this.outcomeCards = new CardStore(writer.db);
+  }
+
+  readOutcomeEvidenceWith(available: (taskId: string, item: ValidationEvidence) => boolean): void {
+    this.outcomeEvidenceAvailable = available;
+  }
+
+  outcomes(task: TaskRecord, head?: string) {
+    return readTaskOutcomes(
+      this.tasks,
+      this.outcomeCards,
+      task,
+      this.outcomeEvidenceAvailable,
+      head,
+    );
+  }
+
+  archiveOutcomes(task: TaskRecord) {
+    return readTaskOutcomes(this.tasks, this.outcomeCards, task);
   }
 
   recordLiveValidation(
@@ -132,6 +161,12 @@ export class TaskDeliveries {
           ? { publication: { repoId: task.repoId, branch: task.branch } }
           : {}),
         ...context,
+        outcomeLinkRefusal: (links, scenarios) =>
+          outcomeLinkRefusal(
+            readOutcomeSource(this.tasks, this.outcomeCards, task),
+            links,
+            scenarios,
+          ),
         at: this.writer.now(),
         deviceId: task.deviceId ?? null,
       });

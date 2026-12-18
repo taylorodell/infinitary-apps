@@ -362,6 +362,93 @@ describe("a conversation held on a computer that runs work", () => {
     },
   );
 
+  // INA-320: an older home must never save a declared Outcome without its links.
+  it.each([false, true])(
+    "keeps outcome declarations and bindings together across home capability (%s)",
+    async (keeps) => {
+      const at = await placed({ homeChanges: keeps ? ["declared-task-outcomes"] : [] });
+      await at.open();
+      const goal = "Keep a reopened reading available.";
+      const outcome = { id: "keep-reading", goalQuote: goal };
+      const link = {
+        outcomeId: outcome.id,
+        sourceToken: "1".repeat(64),
+        scenarioIds: ["read-reopened"],
+      };
+      model([
+        {
+          tools: [
+            {
+              name: "emit_card",
+              args: {
+                title: "Keep the saved reading",
+                body: "<p>The reading stays available.</p>",
+                actions: [{ id: "build", label: "Approve and build", default: true }],
+                parts: [
+                  {
+                    id: "readings",
+                    title: "Keep saved readings",
+                    goal,
+                    kind: "implement",
+                    needs: [],
+                    outcomes: [outcome],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+        {
+          tools: [
+            {
+              name: "report",
+              args: {
+                text: "Bind the reopened reading check.",
+                validation: {
+                  kind: "plan",
+                  previousRevision: 0,
+                  reason: "Check the saved reading.",
+                  scenarios: [
+                    {
+                      id: "read-reopened",
+                      source: goal,
+                      importance: "required",
+                      action: "Reopen the task.",
+                      expected: "The saved reading remains available.",
+                      adverse: "The reading is missing.",
+                      environment: "Disposable task store",
+                      signal: "The saved reading appears.",
+                      boundary: "Task record",
+                    },
+                  ],
+                  outcomeLinks: [link],
+                },
+              },
+            },
+          ],
+        },
+        { text: "Done." },
+      ]);
+      await at.order("inf:session:prompt", [
+        { orderId: "outcomes:capability", task: TASK, text: "Show the plan." },
+      ]);
+      await at.ended(1);
+      expect(at.home.effects.map(({ channel }) => channel)).toEqual(
+        keeps ? ["inf:work:card", "inf:work:report"] : [],
+      );
+      if (keeps) {
+        expect(at.home.effects[0]?.request.card).toMatchObject({
+          planParts: [{ outcomes: [outcome] }],
+        });
+        expect(JSON.stringify(at.home.effects[1]?.request)).toContain(JSON.stringify(link));
+      } else {
+        const context = JSON.stringify(api.requests.map(({ body }) => body?.messages));
+        expect(context).toContain("cannot keep declared outcomes");
+        expect(context).toContain("cannot keep outcome links");
+      }
+    },
+  );
+
   // #401 and INF-10746: a plan part of an answer kind goes only to a home that files it as an
   // answer; an older home's strict schema reads implement and plan alone.
   it.each([

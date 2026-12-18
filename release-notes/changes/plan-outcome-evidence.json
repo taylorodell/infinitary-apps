@@ -1,0 +1,17 @@
+{
+  "entries": [{
+    "id": "plan-outcome-evidence",
+    "kind": "feature",
+    "title": "See what each plan promise proves",
+    "body": "Open Outcomes in a task’s Info tab under More to see the promises its plan declared, what the checks found, and which evidence is still current.",
+    "area": "tasks",
+    "picture": {
+      "dark": "plan-outcome-evidence-dark.webp",
+      "light": "plan-outcome-evidence-light.webp",
+      "alt": "Outcomes lists a saved-reading promise, its linked check and the retained transcript."
+    },
+    "docsSite": ["tasks-and-crewmates"],
+    "provenance": { "origin": "change" }
+  }],
+  "exclusions": []
+}

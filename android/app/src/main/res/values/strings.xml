@@ -4613,6 +4613,7 @@
     <string name="recordLabelKnowledgeUsed">Knowledge used</string>
     <string name="recordLabelLiveValidation">Live validation</string>
     <string name="recordLabelMore">More</string>
+    <string name="recordLabelOutcomes">Outcomes</string>
     <string name="recordLandsCare">rigor: %1$s</string>
     <string name="recordLandsMerged">merged</string>
     <string name="recordMergingAsksFirst">Asks first</string>
@@ -4648,11 +4649,23 @@
         <item quantity="one">knowledge %1$s</item>
         <item quantity="other">knowledge %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">outcomes</string>
     <string name="recordMoreValidation">live validation</string>
     <string name="recordMoveCancelling">Cancelling the move: it stays on %1$s once %1$s confirms. Messages to it wait until then.</string>
     <string name="recordMoveKeepsWorking">It keeps working until then.</string>
     <string name="recordMoveMessagesWait">Messages to it wait until it is open there.</string>
     <string name="recordOpenKeptEvidence">Open kept evidence</string>
+    <string name="recordOutcomeAcceptedGap">Accepted gap</string>
+    <string name="recordOutcomeConflict">The latest choices conflict with the filed part. Your first mate needs to reconcile them.</string>
+    <string name="recordOutcomeEvidenceUnavailable">Kept evidence unavailable: %1$s</string>
+    <string name="recordOutcomeFailed">Failed</string>
+    <string name="recordOutcomeNoCheck">No required check is linked.</string>
+    <string name="recordOutcomeNotTested">Not tested</string>
+    <string name="recordOutcomeObserved">Observed live</string>
+    <string name="recordOutcomeReconcile">This excerpt no longer identifies one place in the current goal.</string>
+    <string name="recordOutcomeSource">Plan %1$s · Part %2$s</string>
+    <string name="recordOutcomeStale">Needs recheck</string>
+    <string name="recordOutcomeVerified">Verified</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="one">%1$s closed part</item>
         <item quantity="other">%1$s closed parts</item>

@@ -6,6 +6,7 @@ import type { CaptainAction } from "@shared/requiredActions";
 import { foldForSearch } from "@shared/searchText";
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { taskChangeOf } from "@shared/taskFacts";
+import type { TaskOutcomes } from "@shared/taskOutcomes";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { TaskTime } from "@shared/taskTime";
 import { attachmentPath } from "../attachments";
@@ -299,6 +300,7 @@ export type TaskQueryRow = {
    */
   pictures?: { name: string; path: string }[];
   live_validation?: LiveValidation;
+  outcomes?: TaskOutcomes;
   /**
    * Where the task's time went, from created to closed or to now, as its
    * record's Timeline tab reads it (docs/task-record.md, "Where a task's
@@ -533,6 +535,8 @@ export function queryTasks(
         // compact index and never carries bodies in bulk.
         .map((record) => {
           const resolved = one ? resolution(record.id) : undefined;
+          const outcomes =
+            one && !record.shape?.unsafe_data_reader ? tasks.delivery.outcomes(record) : undefined;
           const row = toRow(tasks, record, projectKeys, repoName, one ? cardBody : undefined);
           return {
             ...row,
@@ -572,6 +576,7 @@ export function queryTasks(
                   },
                 }
               : {}),
+            ...(outcomes ? { outcomes } : {}),
             ...(one && record.delivery?.validationAssignment
               ? { validation_assignment: record.delivery.validationAssignment }
               : {}),

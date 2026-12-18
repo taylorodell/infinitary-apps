@@ -154,11 +154,74 @@ function keptPath(path: string): string {
   }
 }
 
+type ProofRead = { fingerprint: string; text?: string; available: boolean };
+const proofReads = new Map<string, ProofRead>();
+
+function proofFingerprint(item: ValidationEvidence, dir: string, taskId: string): string {
+  const home = realpathSync(dir);
+  const stamps = [item.file, ...(item.posterFile ? [item.posterFile] : [])].map((file) => {
+    if (basename(file) !== file || !file.startsWith(`${taskId}-`)) return undefined;
+    const path = realpathSync(join(home, file));
+    if (dirname(path) !== home) return undefined;
+    const stat = statSync(path, { bigint: true });
+    if (!stat.isFile()) return undefined;
+    return [path, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
+  });
+  if (stamps.some((stamp) => stamp === undefined)) return "";
+  return JSON.stringify([
+    stamps,
+    item.digest,
+    item.bytes,
+    item.picture,
+    item.media,
+    item.posterDigest,
+  ]);
+}
+
+export function keptValidationEvidenceAvailable(
+  item: ValidationEvidence,
+  dir: string,
+  taskId: string,
+): boolean {
+  const key = join(dir, item.file);
+  try {
+    const fingerprint = proofFingerprint(item, dir, taskId);
+    if (!fingerprint) return false;
+    const previous = proofReads.get(key);
+    if (previous?.fingerprint === fingerprint && previous.text === item.text)
+      return previous.available;
+    let available = false;
+    try {
+      checkKeptValidationEvidence([item], dir, taskId, false);
+      available = proofFingerprint(item, dir, taskId) === fingerprint;
+    } catch {
+      // Presentation never restores a file; a new identity invalidates the cached refusal.
+    }
+    proofReads.delete(key);
+    proofReads.set(key, { fingerprint, text: item.text, available });
+    const oldest = proofReads.keys().next().value;
+    if (oldest !== undefined && proofReads.size > 128) proofReads.delete(oldest);
+    return available;
+  } catch {
+    proofReads.delete(key);
+    return false;
+  }
+}
+
 /** The last send boundary is synchronous: it must not yield between its guard and dispatch. */
 export function verifyKeptValidationEvidenceSync(
   evidence: ValidationEvidence[],
   dir: string,
   taskId: string,
+): void {
+  checkKeptValidationEvidence(evidence, dir, taskId, true);
+}
+
+function checkKeptValidationEvidence(
+  evidence: ValidationEvidence[],
+  dir: string,
+  taskId: string,
+  restore: boolean,
 ): void {
   if (!evidence.length) return;
   const home = keptPath(dir);
@@ -194,11 +257,13 @@ export function verifyKeptValidationEvidenceSync(
       if (!file || !expected || basename(file) !== file || !file.startsWith(`${taskId}-`))
         throw new Error("The proof does not belong to this task.");
       // An identical copy left in the folder stands in for a lost one (INF-3672).
-      restoreKeptCopy(home, file, {
-        taskId,
-        sha256: expected,
-        ...(file === item.file ? { bytes: item.bytes } : {}),
-      });
+      if (restore) {
+        restoreKeptCopy(home, file, {
+          taskId,
+          sha256: expected,
+          ...(file === item.file ? { bytes: item.bytes } : {}),
+        });
+      }
       const path = keptPath(join(home, file));
       if (dirname(path) !== home) throw new Error("Kept proof must stay in its task's folder.");
       const info = statSync(path);

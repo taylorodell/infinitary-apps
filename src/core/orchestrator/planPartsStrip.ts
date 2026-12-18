@@ -289,12 +289,18 @@ export function planPartsStrip(
         : isAnswerPart(part)
           ? line(said("planPartAnswers"))
           : "";
+    const outcomes = part.outcomes
+      ?.map(
+        ({ id, goalQuote }) =>
+          `<li><code>${escapeCardText(id)}</code> · ${escapeCardText(goalQuote)}</li>`,
+      )
+      .join("");
     return {
       key: partKey(part.id),
       id: part.id,
       number: String(at + 1),
       label: `<strong>${escapeCardText(part.title)}</strong>`,
-      lines: `${starts}${onlyIf}${plans}${ticks && !isAnswerPart(part) ? carefulTick(part, String(at + 1)) : ""}`,
+      lines: `${starts}${onlyIf}${plans}${outcomes ? `<ul>${outcomes}</ul>` : ""}${ticks && !isAnswerPart(part) ? carefulTick(part, String(at + 1)) : ""}`,
       start: startOf(waits),
       waits,
       order: PLAN_ROWS + at,

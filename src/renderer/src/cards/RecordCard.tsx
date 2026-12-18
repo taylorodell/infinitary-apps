@@ -602,7 +602,12 @@ export function RecordCard({
               onAction: (id, value) => void openCard(id, value),
               onLink: openLink,
               onImage: (index, pictures, frame) => {
-                const set = recordProofPictures(detailRef.current?.liveValidation, index, pictures);
+                const set = recordProofPictures(
+                  detailRef.current?.liveValidation,
+                  index,
+                  pictures,
+                  Object.values(detailRef.current?.outcomeEvidence ?? {}),
+                );
                 if (set)
                   whenFrameHoldsFocus(
                     () => frame ?? null,
@@ -614,6 +619,7 @@ export function RecordCard({
                   detailRef.current?.liveValidation,
                   demo,
                   windowGesture(),
+                  Object.values(detailRef.current?.outcomeEvidence ?? {}),
                 );
                 if (set)
                   whenFrameHoldsFocus(
