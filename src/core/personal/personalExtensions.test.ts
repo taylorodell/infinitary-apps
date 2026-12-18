@@ -659,7 +659,9 @@ describe("PersonalExtensions live build loop (Step 4)", () => {
         ["light", 300, 120],
       ]);
       for (const image of result.images) {
-        expect(image.path.endsWith(`captures/t-9/clock-${image.theme}.png`)).toBe(true);
+        expect(image.path).toBe(
+          join(h.cacheRoot, "..", "captures", "t-9", `clock-${image.theme}.png`),
+        );
         expect(readFileSync(image.path).equals(png)).toBe(true);
         expect(image.data).toBe(png.toString("base64"));
       }
