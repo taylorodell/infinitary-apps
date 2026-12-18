@@ -1,10 +1,10 @@
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STATUS } from "../scripts/journey-status.ts";
+import { linkJourneyModules, STATUS } from "../scripts/journey-status.ts";
 import { root } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -103,7 +103,7 @@ function project() {
     mkdirSync(join(dir, "scripts"), { recursive: true });
     copyFileSync(join(root, "scripts", script), join(dir, "scripts", script));
   }
-  symlinkSync(join(root, "node_modules"), join(dir, "node_modules"));
+  linkJourneyModules(dir);
   write({
     ".gitignore": "node_modules\n",
     "src/meter.ts": "export function reading(): number {\n  return 1;\n}\n",

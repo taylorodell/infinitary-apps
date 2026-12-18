@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-journey-status-links",
+      "reason": "Only the repository's journey status check and its Git fixture change on Windows, not the app."
+    }
+  ]
+}

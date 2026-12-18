@@ -122,6 +122,11 @@ function api() {
   };
 }
 
+/** A Windows junction lets the chooser load TypeScript without symlink privileges. */
+export function linkJourneyModules(dir: string): void {
+  symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+}
+
 /**
  * The list `affected-journeys.ts --request` gave at the proved version, read
  * by that version's own chooser in a worktree of it, as journeys.yml read it.
@@ -132,7 +137,7 @@ function listAt(version: string): string[] {
   const dir = realpathSync(mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "proved-")));
   git(["worktree", "add", "-q", "--detach", dir, version]);
   try {
-    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
+    linkJourneyModules(dir);
     const out = execFileSync(
       process.execPath,
       [join(dir, "scripts/affected-journeys.ts"), "--request", "--base", "origin/main", "--head", "HEAD", "--json"],
