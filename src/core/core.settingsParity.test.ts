@@ -18,6 +18,7 @@ import { answerKeyReminders, answerWindowAsk } from "@shared/windowAnswer";
 import { WINDOW_ASK_WORDS } from "@shared/windowAsks";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
+import { trackCoreShutdown } from "../../tests/helpers/coreShutdown";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { createActionTrail } from "./dispatcher/actionTrail";
 import { type CoreHandlers, createCatalogDispatch } from "./dispatcher/catalogDispatch";
@@ -25,7 +26,6 @@ import { HOME_MOVE_WORDS } from "./homeMove/words";
 import { type Core, startCore } from "./index";
 import { panelChange } from "./personal/panelChange";
 import { createAppTools } from "./pi/appTools";
-import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { STANDBY_WORDS } from "./standby/words";
 import { keptRoot } from "./tasks/taskStops";
 import { ViewWindows } from "./viewWindows";
@@ -45,13 +45,20 @@ vi.mock("./utilityQos", async (importOriginal) =>
  * private values.
  */
 describe("the first mate's Settings actions, driven through the whole core", () => {
+  let cleanup: ReturnType<typeof trackCoreShutdown>;
   let userDataDir: string;
   let core: Core;
+  let quotaDir: string;
+  const saved = {
+    PI_OFFLINE: process.env.PI_OFFLINE,
+    INFINITARY_QUOTA_FIXTURE_DIR: process.env.INFINITARY_QUOTA_FIXTURE_DIR,
+  };
 
   beforeAll(async () => {
+    cleanup = trackCoreShutdown();
     userDataDir = scratchDir("infinitary-parity-");
     process.env.PI_OFFLINE = "1";
-    quotaFixture("infinitary-parity-quota-", []);
+    quotaDir = quotaFixture("infinitary-parity-quota-", []);
     core = await startCore({
       ...fakeHost(userDataDir).host,
       browser: {
@@ -63,12 +70,19 @@ describe("the first mate's Settings actions, driven through the whole core", () 
   }, 60_000);
 
   afterAll(async () => {
-    await core?.dispose();
-    await core?.services.workspace.poolSettled();
-    await core?.services.workspace.deletionsSettled();
-    await catalogRefreshesSettled();
-    rmSync(userDataDir, { recursive: true, force: true });
-    delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
+    await cleanup.dispose(core, {
+      after: [
+        cleanup.restore,
+        () => {
+          for (const [name, value] of Object.entries(saved)) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+          }
+        },
+        () => rmSync(userDataDir, { recursive: true, force: true }),
+        () => rmSync(quotaDir, { recursive: true, force: true }),
+      ],
+    });
   });
 
   const tool = (name: "app_change" | "app_state") => {

@@ -16,6 +16,7 @@ import {
   waitFor,
 } from "../../tests/helpers/bootedCore";
 import { connectClient } from "../../tests/helpers/connectionClient";
+import { trackCoreShutdown } from "../../tests/helpers/coreShutdown";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import type { startConnection } from "./connection/connection";
 import { claimLink } from "./devices/dial";
@@ -23,7 +24,6 @@ import { type Core, startCore } from "./index";
 import { noticeCardId } from "./orchestrator/answerDelivery";
 import { FIRSTMATE_FAILURE_CARD_ID } from "./orchestrator/hostCards";
 import { FEEDBACK_REQUEST_NOTE } from "./orchestrator/wakes";
-import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { FEEDBACK_FROM_APP_VIA } from "./storage/askStore";
 import type { TaskRecord } from "./storage/taskRecordTypes";
 import { seedTask } from "./tasks/seedTask";
@@ -92,6 +92,7 @@ const answersWithANote: Scenario =
   };
 
 describe("a /feedback message reaches the first mate from every message box", () => {
+  let cleanup: ReturnType<typeof trackCoreShutdown>;
   let userDataDir: string;
   let core: Core;
   let mock: MockProviderServer;
@@ -101,6 +102,7 @@ describe("a /feedback message reaches the first mate from every message box", ()
   const offline = process.env.PI_OFFLINE;
 
   beforeAll(async () => {
+    cleanup = trackCoreShutdown();
     process.env.PI_OFFLINE = "1";
     userDataDir = scratchDir("infinitary-core-feedback-");
     mock = await startMockProvider({
@@ -113,18 +115,26 @@ describe("a /feedback message reaches the first mate from every message box", ()
   }, 120_000);
 
   afterAll(async () => {
-    await connection?.close();
-    // A start the first mate asked for runs behind its answer and can still be making the task's
-    // working copy here; the core's stop does not wait for it, so it would make the worktrees
-    // folder again after the user data folder is removed.
-    for (const task of core?.services.tasks.list() ?? [])
-      await core.services.supervisor.starts.startingBehind(task.id);
-    await core?.dispose();
-    await catalogRefreshesSettled();
-    await mock?.close();
-    rmSync(userDataDir, { recursive: true, force: true });
-    if (offline === undefined) delete process.env.PI_OFFLINE;
-    else process.env.PI_OFFLINE = offline;
+    await cleanup.dispose(core, {
+      before: [
+        () => connection?.close(),
+        async () => {
+          // A start behind the first mate's answer can recreate the worktrees
+          // folder after deletion. The core's stop does not wait for it.
+          for (const task of core?.services.tasks.list() ?? [])
+            await core.services.supervisor.starts.startingBehind(task.id);
+        },
+      ],
+      after: [
+        cleanup.restore,
+        () => mock?.close(),
+        () => {
+          if (offline === undefined) delete process.env.PI_OFFLINE;
+          else process.env.PI_OFFLINE = offline;
+        },
+        () => rmSync(userDataDir, { recursive: true, force: true }),
+      ],
+    });
   }, 30_000);
 
   /** The first mate's requests after `from` that carry `words`, once its turn has ended. */
