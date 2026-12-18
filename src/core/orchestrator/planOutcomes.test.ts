@@ -487,4 +487,17 @@ it("keeps a saved part's outcome keyed to the submitted choice and owning run", 
       { id: keyedCheck.id, current: false, status: "stale", evidence: [{ runRevision: 2 }] },
     ],
   });
+
+  h.tasks.delivery.recordLiveValidation(
+    taskId,
+    { ...plan, previousRevision: 4, scenarios: [menuCheck] },
+    { head },
+  );
+  expect(outcomes()?.items[0]).toMatchObject({
+    status: "not-tested",
+    checks: [
+      { id: scenario.id, current: false, status: "stale", evidence: [{ runRevision: 2 }] },
+      { id: keyedCheck.id, current: false, status: "stale", evidence: [{ runRevision: 2 }] },
+    ],
+  });
 });

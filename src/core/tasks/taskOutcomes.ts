@@ -337,7 +337,7 @@ export function readTaskOutcomes(
           ? "stale"
           : has("failed")
             ? "failed"
-            : has("stale") || (!relevant.length && checks.length)
+            : has("stale")
               ? "stale"
               : !required.length || required.some((check) => check.status === "not-tested")
                 ? "not-tested"
