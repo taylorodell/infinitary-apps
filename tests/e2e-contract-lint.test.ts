@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { join, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "./helpers/scratchDirs";
 import { lintFrameActions } from "./lint/e2eFrameActions";
@@ -180,6 +181,11 @@ type Diagnostic = {
   location: { path: string; start: { line: number } };
 };
 
+// Biome reports native paths; TypeScript and the fixture names use forward slashes.
+function fixturePath(file: string): string {
+  return file.replaceAll(sep, "/");
+}
+
 /**
  * Biome over `files`, with exactly the e2e plugins the repository's
  * biome.json runs, on the files its override gives them.
@@ -203,14 +209,21 @@ function lint(root: string, files: string[]): Diagnostic[] {
       linter: { enabled: true, rules: { recommended: false } },
     }),
   );
-  // Biome exits non-zero once a rule reports an error; the report is on
-  // stdout either way.
-  const { stdout: out } = spawnSync(
-    resolve("node_modules/.bin/biome"),
-    ["lint", "--reporter=json", "--max-diagnostics=none", ...files],
-    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+  // The extensionless .bin shim is a shell script, not a Windows executable.
+  const biome = createRequire(import.meta.url).resolve("@biomejs/biome/bin/biome");
+  const { error, status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [biome, "lint", "--reporter=json", "--max-diagnostics=none", ...files],
+    { cwd: root, encoding: "utf8" },
   );
-  return (JSON.parse(out) as { diagnostics: Diagnostic[] }).diagnostics;
+  if (error) throw error;
+  // Biome exits 1 for lint errors but still writes the report to stdout.
+  if ((status !== 0 && status !== 1) || !stdout.trim()) {
+    throw new Error(`Biome failed to report diagnostics (exit ${status}): ${stderr}`);
+  }
+  const { diagnostics } = JSON.parse(stdout) as { diagnostics: Diagnostic[] };
+  for (const { location } of diagnostics) location.path = fixturePath(location.path);
+  return diagnostics;
 }
 
 function ruleOf(diagnostic: Diagnostic): Rule | undefined {
@@ -426,7 +439,7 @@ describe("native pointer actions in e2e frames", () => {
     });
     const findings = lintFrameActions([helpers, ...files]);
     expect(findings.map((finding) => finding.file)).toEqual(
-      files.filter((_, index) => cases[index]?.[1]),
+      files.filter((_, index) => cases[index]?.[1]).map(fixturePath),
     );
     expect(
       findings.every((finding) => finding.line >= 3 && finding.message.startsWith("Native ")),

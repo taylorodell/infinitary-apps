@@ -25,6 +25,6 @@ language js
       }
     }
   },
-  $filename <: r".*tests/e2e/.*",
+  $filename <: r".*tests[/\\]e2e[/\\].*",
   register_diagnostic(span=$text, message="A feed line's composed words are its writer's to change and its unit tests' to pin. Find a task's line by its hooks - reportLine(page, key) and its siblings in tests/e2e/rails.ts - and a line no task wrote by its writer's own words, imported: feedLineOf(page, event), an action's done words or the composer called with this spec's data (docs/testing.md, the e2e assertion contract).", severity="error")
 }

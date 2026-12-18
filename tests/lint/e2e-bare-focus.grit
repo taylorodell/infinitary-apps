@@ -15,6 +15,6 @@
 language js
 
 `await $target.focus($...)` where {
-  $filename <: r".*tests/e2e/[^/]*\.spec\.ts",
+  $filename <: r".*tests[/\\]e2e[/\\][^/\\]*\.spec\.ts",
   register_diagnostic(span=$target, message="A bare focus() returns before focus has landed, and the key pressed next goes where focus still is. Use focusOn(target), or pressKey(target, key) to press on it, from tests/e2e/windowKeys.ts: they wait until the target holds the window's focus (docs/e2e-contracts.md, Input waits for focus).", severity="error")
 }

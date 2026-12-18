@@ -14,6 +14,6 @@ or {
     includes "data-stage-rate",
     includes "data-side-panel-size"
   },
-  $filename <: r".*tests/e2e/.*",
+  $filename <: r".*tests[/\\]e2e[/\\].*",
   register_diagnostic(span=$hook, message="A layout-state hook repeats a rendering decision, not a user result. Exercise the control or check containment and overlap through tests/e2e/layout.ts; exact layout belongs in focused tests (docs/testing.md, the e2e assertion contract).", severity="error")
 }

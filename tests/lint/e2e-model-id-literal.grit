@@ -16,7 +16,7 @@ or {
 } where {
   $literal <: includes "-",
   $literal <: r"(?is).*\b(?:claude-(?:fable|opus|sonnet|haiku)-\d|gpt-\d|grok-\d|gemini-\d|kimi-k\d).*",
-  $filename <: r".*tests/e2e/.*",
-  not $filename <: r".*tests/e2e/(?:model-lists|decision-models|phase5-model-catalog)\.spec\.ts",
+  $filename <: r".*tests[/\\]e2e[/\\].*",
+  not $filename <: r".*tests[/\\]e2e[/\\](?:model-lists|decision-models|phase5-model-catalog)\.spec\.ts",
   register_diagnostic(span=$literal, message="A model id typed into a spec breaks the day a provider ships a model. Read it from the product's table - STARTER_SLOTS or CLAUDE_MODELS - so the catalog moves in one place (docs/testing.md, the e2e assertion contract).", severity="error")
 }

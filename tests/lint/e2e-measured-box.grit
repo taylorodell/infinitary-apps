@@ -16,7 +16,7 @@ language js
         $key <: r"^(?:x|y|left|right|top|bottom|width|height)$",
         $value <: r"^(?:-?[1-9]\d+(?:\.\d+)?)$"
       },
-      $filename <: r".*tests/e2e/.*",
+      $filename <: r".*tests[/\\]e2e[/\\].*",
       register_diagnostic(span=$expected, message="A box equal to a hard-coded rect restates one window's measurements. Assert containment, no overflow or no overlap through tests/e2e/layout.ts; exact geometry belongs in focused tests.", severity="error")
     },
     and {
@@ -53,14 +53,14 @@ language js
       $call <: r"(?is)^(?:.*(?:width|height|\bleft\b|\bright\b|\btop\b|\bbottom\b|\.x\b|\.y\b|rect|box|figure|stage|rail|frame|size|offset|client|scroll|gap).*)$",
       not $call <: r"(?s).*new Set\(.*",
       not $call <: r"(?s).*\.natural(?:Width|Height).*",
-      $filename <: r".*tests/e2e/.*",
+      $filename <: r".*tests[/\\]e2e[/\\].*",
       register_diagnostic(span=$expected, message="A measured length or tolerance repeats layout pixels, even when imported from the product. Assert containment, no overflow or no overlap through tests/e2e/layout.ts; exact geometry belongs in focused tests.", severity="error")
     },
     and {
       $matcher <: "abs",
       $whole <: `Math.abs($gap)`,
       $gap <: r"(?is).*(?:width|height|\bleft\b|\bright\b|\btop\b|\bbottom\b|\.x\b|\.y\b|rect|box|figure|stage|rail|frame|size|offset|client|scroll|gap).*",
-      $filename <: r".*tests/e2e/.*",
+      $filename <: r".*tests[/\\]e2e[/\\].*",
       register_diagnostic(span=$gap, message="A measured gap reconstructed with Math.abs repeats layout arithmetic. Assert containment, no overflow or no overlap through tests/e2e/layout.ts; exact geometry belongs in focused tests.", severity="error")
     },
     and {
@@ -68,7 +68,7 @@ language js
       $whole <: `$css.toHaveCSS($property, $pixels, $...)`,
       $pixels <: includes "px",
       $pixels <: r"(?s).*[0-9]px.*",
-      $filename <: r".*tests/e2e/.*",
+      $filename <: r".*tests[/\\]e2e[/\\].*",
       register_diagnostic(span=$pixels, message="A pixel toHaveCSS expectation repeats a stylesheet size. Exercise the control or check containment and overlap through tests/e2e/layout.ts; exact styling belongs in focused tests.", severity="error")
     }
   }

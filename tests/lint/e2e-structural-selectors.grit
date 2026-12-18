@@ -19,7 +19,7 @@ language js
       },
       $whole <: `$bareTarget.$bareQuery($bare)`,
       $bare <: r"^(?:[\"'`][a-z][a-z0-9-]*(?:\s*[ >+~,]\s*[a-z][a-z0-9-]*)*[\"'`])$",
-      $filename <: r".*tests/e2e/.*",
+      $filename <: r".*tests[/\\]e2e[/\\].*",
       register_diagnostic(span=$bare, message="A bare-tag query takes whichever element of that tag comes first, so it silently moves when the page grows another. Find it by a data-* hook, a name or a role (docs/testing.md, the e2e assertion contract).", severity="error")
     },
     and {
@@ -33,7 +33,7 @@ language js
       },
       $selector <: includes ".",
       $selector <: r"(?s)^(?:[\"'`](?:[^\[\"'`.]|\[[^\]]*\])*\.[A-Za-z_-].*[\"'`])$",
-      $filename <: r".*tests/e2e/.*",
+      $filename <: r".*tests[/\\]e2e[/\\].*",
       register_diagnostic(span=$selector, message="A class names a look, not a fact, and a restyle renames it. Find the element by a data-* hook or a role (docs/testing.md, the e2e assertion contract).", severity="error")
     }
   }

@@ -17,7 +17,7 @@ language js
     "insertText"
   },
   $keyboard <: r"(?s)^(?:.*\.)?keyboard$",
-  $filename <: r".*tests/e2e/.*",
-  not $filename <: r".*tests/e2e/windowKeys\.ts",
+  $filename <: r".*tests[/\\]e2e[/\\].*",
+  not $filename <: r".*tests[/\\]e2e[/\\]windowKeys\.ts",
   register_diagnostic(span=$method, message="Keys typed before focus has landed go to whatever held it. Type into a field through typeInto(field, text) in tests/e2e/windowKeys.ts, which waits until the field holds focus, or fill it with fill or pressSequentially (docs/testing.md, the e2e assertion contract).", severity="error")
 }

@@ -11,7 +11,7 @@ language js
     "toBeLessThanOrEqual"
   },
   $limit <: r"[A-Z0-9_]*_MS",
-  $filename <: r".*tests/e2e/.*",
-  not $filename <: r".*tests/e2e/perf\.ts",
+  $filename <: r".*tests[/\\]e2e[/\\].*",
+  not $filename <: r".*tests[/\\]e2e[/\\]perf\.ts",
   register_diagnostic(span=$limit, message="A duration budget in an end-to-end spec measures the host, not the app. Assert an order or the work on the page's own clock, or report the number through tests/e2e/perf.ts (graded only on a perf run).")
 }

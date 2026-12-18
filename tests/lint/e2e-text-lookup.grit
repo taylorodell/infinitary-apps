@@ -32,7 +32,7 @@ or {
       JsRegexLiteralExpression(),
       r"(?is).*title.*"
     },
-    $filename <: r".*tests/e2e/.*",
+    $filename <: r".*tests[/\\]e2e[/\\].*",
     register_diagnostic(span=$text, message="A page-wide lookup by typed words or a card's title also matches the last turn's reply, a record's card line or a drawing the stage holds. Find a card with shownCard(page, title), the pager with pager/pagerAt, a feed line with reportLine and its siblings, and other words imported from their owner inside the region that shows them (docs/e2e-contracts.md, Find by place, not by words).", severity="error")
   },
   `$scope.getByRole($role, $...)` where {
@@ -43,7 +43,7 @@ or {
       `shownEntry($stage)`,
       `$stage.locator(SHOWN_ENTRY)`
     },
-    $filename <: r".*tests/e2e/[^/]*\.spec\.ts",
+    $filename <: r".*tests[/\\]e2e[/\\][^/\\]*\.spec\.ts",
     register_diagnostic(span=$role, message="A region found by its name across the page or the stage matches every drawing that carries the name. Find a card with shownCard(page, title) in tests/e2e/stack.ts, and another region through the helper that owns it (docs/e2e-contracts.md, Find by place, not by words).", severity="error")
   }
 }
