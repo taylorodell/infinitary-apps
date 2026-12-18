@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-journey-spec-discovery",
+      "reason": "Only repository test discovery changes; the app and journey execution are unchanged."
+    }
+  ]
+}

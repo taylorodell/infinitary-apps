@@ -35,6 +35,7 @@ export const approvalTitle = (saved: SavedForTitle, task: string | null = null) 
 /** A program run's approval card title: the named secrets and the program that receives them. */
 export const programTitle = (saved: SavedForTitle, program: string) =>
   SECRET_APPROVAL_CARD_WORDS.titleProgram(titleNames(saved), program);
+// Playwright imports these fixtures during listing, even when no POSIX program will run.
 // A run names the real file behind its program: on Debian and Ubuntu /bin/sh is dash.
-export const SH = basename(realpathSync("/bin/sh"));
-export const TRUE = basename(realpathSync("/usr/bin/true"));
+export const shName = () => basename(realpathSync("/bin/sh"));
+export const trueName = () => basename(realpathSync("/usr/bin/true"));

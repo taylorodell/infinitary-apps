@@ -180,22 +180,27 @@ describe("journeyGroup", () => {
 describe("fileArgument", () => {
   // devices.spec.ts ends installed-devices.spec.ts's name: a group holding the
   // one must not run the other.
-  it("selects exactly its own file in Playwright's own listing", () => {
-    const listed = JSON.parse(
-      execFileSync(
-        process.execPath,
-        [
-          "node_modules/@playwright/test/cli.js",
-          "test",
-          "--list",
-          "--reporter=json",
-          fileArgument("tests/e2e/devices.spec.ts"),
-        ],
-        { cwd: root, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
-      ),
-    ) as { suites: { file: string }[] };
-    expect([...new Set(listed.suites.map((suite) => suite.file))]).toEqual(["devices.spec.ts"]);
-  }, 60_000);
+  // Loading the actual secrets spec on Windows must not need POSIX executables.
+  it.each(["devices.spec.ts", "secret-project.spec.ts"])(
+    "selects exactly %s in Playwright's own listing",
+    (file) => {
+      const listed = JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            "node_modules/@playwright/test/cli.js",
+            "test",
+            "--list",
+            "--reporter=json",
+            fileArgument(`tests/e2e/${file}`),
+          ],
+          { cwd: root, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
+        ),
+      ) as { suites: { file: string }[] };
+      expect([...new Set(listed.suites.map((suite) => suite.file))]).toEqual([file]);
+    },
+    60_000,
+  );
 });
 
 describe("the journey groups command", () => {

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -13,6 +13,7 @@ import {
   MONDAY_GOAL,
   TUESDAY_GOAL,
 } from "./scenarios/alwaysFollowsElsewhere";
+import { shName } from "./secretsFixtures";
 import type { SecretsJourneyGlobal } from "./secretsHarness";
 import { showCard, shownCard } from "./stack";
 import { pressKey } from "./windowKeys";
@@ -44,7 +45,6 @@ import {
 
 test.afterEach(stopHomesAndComputers);
 
-const SH = basename(realpathSync("/bin/sh"));
 const ENTRY = { ref: "website-deploy", label: "Website deployment", environment: "Staging" };
 const TOKEN = "invented-website-deploy-token";
 const MONDAY = "Deploy Monday's fixes";
@@ -108,7 +108,7 @@ test("Always allow on a computer that runs work lets a later task of the project
 
   // e2e-typed-words: the captain asks for Monday's deploy, a task of the project on the Mac mini
   await spawn(MONDAY, MONDAY_GOAL, "Deploy Monday's fixes from website.");
-  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram([ENTRY.label], SH);
+  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram([ENTRY.label], shName());
   const card = shownCard(page, title);
   // The computer's own setup card may be shown first; the approval waits beside it.
   await expect.poll(() => secretsView(app).then((v) => v.uses.length), { timeout: 90_000 }).toBe(1);

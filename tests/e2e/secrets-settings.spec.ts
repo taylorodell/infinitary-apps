@@ -18,7 +18,7 @@ import { launchApp } from "./launch";
 import { minimumWindowSize, overflows, resizeWindow } from "./layout";
 import { regionShot } from "./pictures";
 import { promptInput } from "./prompt";
-import { LABEL, programTitle, TOKEN, TRUE } from "./secretsFixtures";
+import { LABEL, programTitle, TOKEN, trueName } from "./secretsFixtures";
 import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
@@ -324,7 +324,7 @@ for (const theme of ["dark", "light"] as const) {
         section.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
         "Enter",
       );
-      const title = programTitle(entries, TRUE);
+      const title = programTitle(entries, trueName());
       const body = cardBody(page, title);
       // e2e-typed-words: this list names the exact identities the captain is approving.
       const requested = body.getByRole("list", { name: "Secrets requested", exact: true });
