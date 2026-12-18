@@ -1062,3 +1062,5 @@ Open a linked check or its retained evidence with the keyboard.
 A live observation is not verified until independent review accepts that proof for the current version.
 A failed check, an accepted gap, a missing check or an older result is not a verified outcome.
 The keyed task read and later handoffs see the same private result; lists and public change stories do not get the plan's choices or goal excerpts.
+A JSONL export keeps the declaration identity, source revision, versioned links and historical evidence references, not the evidence files or any authorization.
+An imported record can show those facts, but it cannot present the old proof as available or verified.

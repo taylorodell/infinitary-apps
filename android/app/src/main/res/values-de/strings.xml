@@ -4613,6 +4613,7 @@
     <string name="recordLabelKnowledgeUsed">Genutztes Wissen</string>
     <string name="recordLabelLiveValidation">Live-Prüfung</string>
     <string name="recordLabelMore">Mehr</string>
+    <string name="recordLabelOutcomes">Ergebnisse</string>
     <string name="recordLandsCare">Sorgfalt: %1$s</string>
     <string name="recordLandsMerged">zusammengeführt</string>
     <string name="recordMergingAsksFirst">Fragt vorher</string>
@@ -4648,11 +4649,23 @@
         <item quantity="one">Wissen %1$s</item>
         <item quantity="other">Wissen %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">Ergebnisse</string>
     <string name="recordMoreValidation">Live-Prüfung</string>
     <string name="recordMoveCancelling">Umzug wird abgebrochen: Sie bleibt auf %1$s, sobald %1$s es bestätigt. Nachrichten an sie warten bis dahin.</string>
     <string name="recordMoveKeepsWorking">Bis dahin arbeitet sie weiter.</string>
     <string name="recordMoveMessagesWait">Nachrichten an sie warten, bis sie dort geöffnet ist.</string>
     <string name="recordOpenKeptEvidence">Aufbewahrten Nachweis öffnen</string>
+    <string name="recordOutcomeAcceptedGap">Akzeptierte Prüflücke</string>
+    <string name="recordOutcomeConflict">Die aktuellen Entscheidungen widersprechen dem angelegten Teil. Dein Erster Offizier muss sie abgleichen.</string>
+    <string name="recordOutcomeEvidenceUnavailable">Gespeicherter Nachweis nicht verfügbar: %1$s</string>
+    <string name="recordOutcomeFailed">Fehlgeschlagen</string>
+    <string name="recordOutcomeNoCheck">Keine erforderliche Prüfung ist verknüpft.</string>
+    <string name="recordOutcomeNotTested">Nicht getestet</string>
+    <string name="recordOutcomeObserved">Live beobachtet</string>
+    <string name="recordOutcomeReconcile">Dieser Ausschnitt ist im aktuellen Ziel nicht mehr eindeutig.</string>
+    <string name="recordOutcomeSource">Plan %1$s · Teil %2$s</string>
+    <string name="recordOutcomeStale">Erneut prüfen</string>
+    <string name="recordOutcomeVerified">Verifiziert</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="one">%1$s geschlossener Teil</item>
         <item quantity="other">%1$s geschlossene Teile</item>

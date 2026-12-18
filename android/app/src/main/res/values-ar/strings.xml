@@ -5277,6 +5277,7 @@
     <string name="recordLabelKnowledgeUsed">المعرفة المستخدمة</string>
     <string name="recordLabelLiveValidation">التحقق المباشر</string>
     <string name="recordLabelMore">المزيد</string>
+    <string name="recordLabelOutcomes">النتائج</string>
     <string name="recordLandsCare">العناية: %1$s</string>
     <string name="recordLandsMerged">دُمج</string>
     <string name="recordMergingAsksFirst">يسأل أولًا</string>
@@ -5316,11 +5317,23 @@
         <item quantity="many">المعرفة: %1$s</item>
         <item quantity="other">المعرفة: %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">النتائج</string>
     <string name="recordMoreValidation">التحقق المباشر</string>
     <string name="recordMoveCancelling">جارٍ إلغاء النقل: تبقى على %1$s حالما يؤكد %1$s ذلك. تنتظر الرسائل الموجهة إليها حتى ذلك الحين.</string>
     <string name="recordMoveKeepsWorking">وتواصل العمل حتى ذلك الحين.</string>
     <string name="recordMoveMessagesWait">تنتظر الرسائل الموجهة إليها حتى تُفتح هناك.</string>
     <string name="recordOpenKeptEvidence">فتح الدليل المحفوظ</string>
+    <string name="recordOutcomeAcceptedGap">فجوة مقبولة</string>
+    <string name="recordOutcomeConflict">تتعارض أحدث الاختيارات مع الجزء المسجّل. يلزم أن يوفّق المساعد الأول بينها.</string>
+    <string name="recordOutcomeEvidenceUnavailable">الدليل المحفوظ غير متاح: %1$s</string>
+    <string name="recordOutcomeFailed">فشل</string>
+    <string name="recordOutcomeNoCheck">لم يُربط أي تحقق مطلوب.</string>
+    <string name="recordOutcomeNotTested">لم يُختبر</string>
+    <string name="recordOutcomeObserved">لوحظ مباشرةً</string>
+    <string name="recordOutcomeReconcile">لم يعد هذا المقتطف يحدد موضعًا واحدًا في الهدف الحالي.</string>
+    <string name="recordOutcomeSource">الخطة %1$s · الجزء %2$s</string>
+    <string name="recordOutcomeStale">يحتاج إلى إعادة التحقق</string>
+    <string name="recordOutcomeVerified">تم التحقق</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="zero">%1$s جزء مغلق</item>
         <item quantity="one">%1$s جزء مغلق</item>

@@ -4447,6 +4447,7 @@
     <string name="recordLabelKnowledgeUsed">用到的知识</string>
     <string name="recordLabelLiveValidation">实测验证</string>
     <string name="recordLabelMore">更多</string>
+    <string name="recordLabelOutcomes">成果</string>
     <string name="recordLandsCare">把关：%1$s</string>
     <string name="recordLandsMerged">已合并</string>
     <string name="recordMergingAsksFirst">先询问</string>
@@ -4481,11 +4482,23 @@
     <plurals name="recordMoreKnowledge">
         <item quantity="other">知识 %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">成果</string>
     <string name="recordMoreValidation">实测验证</string>
     <string name="recordMoveCancelling">正在取消移动：%1$s 确认后，它留在 %1$s。在此之前，发给它的消息会等待。</string>
     <string name="recordMoveKeepsWorking">在此之前，它会继续工作。</string>
     <string name="recordMoveMessagesWait">发给它的消息会等到它在那里打开后再送达。</string>
     <string name="recordOpenKeptEvidence">打开保存的证据</string>
+    <string name="recordOutcomeAcceptedGap">已接受未验证项</string>
+    <string name="recordOutcomeConflict">最新选择与已登记的部分冲突。大副需要协调。</string>
+    <string name="recordOutcomeEvidenceUnavailable">无法查看已保留的证据：%1$s</string>
+    <string name="recordOutcomeFailed">失败</string>
+    <string name="recordOutcomeNoCheck">未关联任何必需检查。</string>
+    <string name="recordOutcomeNotTested">未测试</string>
+    <string name="recordOutcomeObserved">已在实际运行中观察</string>
+    <string name="recordOutcomeReconcile">这段引文已无法在当前目标中唯一定位。</string>
+    <string name="recordOutcomeSource">计划 %1$s · 部分 %2$s</string>
+    <string name="recordOutcomeStale">需要重新检查</string>
+    <string name="recordOutcomeVerified">已验证</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="other">%1$s 个已关闭的部分</item>
     </plurals>

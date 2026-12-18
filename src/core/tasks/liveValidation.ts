@@ -204,7 +204,8 @@ export function recordValidation(
           context.outcomeLinkRefusal?.(input.outcomeLinks, input.scenarios) ??
           (context.outcomeLinkRefusal
             ? undefined
-            : "Read the task's declared outcomes before linking checks.");
+            : // i18n-exempt: served only as a report tool refusal.
+              "Read the task's declared outcomes before linking checks.");
         if (refusal) fail(refusal);
       }
       // INF-1824: an accepted gap lasts while its check is on the list.

@@ -160,14 +160,7 @@ export function keptValidationEvidenceAvailable(
   taskId: string,
 ): boolean {
   try {
-    const home = realpathSync(dir);
-    for (const file of [item.file, ...(item.posterFile ? [item.posterFile] : [])]) {
-      if (basename(file) !== file || !file.startsWith(`${taskId}-`)) return false;
-      const path = realpathSync(join(home, file));
-      if (dirname(path) !== home) return false;
-      const info = statSync(path);
-      if (!info.isFile() || (file === item.file && info.size !== item.bytes)) return false;
-    }
+    checkKeptValidationEvidence([item], dir, taskId, false);
     return true;
   } catch {
     return false;
@@ -179,6 +172,15 @@ export function verifyKeptValidationEvidenceSync(
   evidence: ValidationEvidence[],
   dir: string,
   taskId: string,
+): void {
+  checkKeptValidationEvidence(evidence, dir, taskId, true);
+}
+
+function checkKeptValidationEvidence(
+  evidence: ValidationEvidence[],
+  dir: string,
+  taskId: string,
+  restore: boolean,
 ): void {
   if (!evidence.length) return;
   const home = keptPath(dir);
@@ -214,11 +216,13 @@ export function verifyKeptValidationEvidenceSync(
       if (!file || !expected || basename(file) !== file || !file.startsWith(`${taskId}-`))
         throw new Error("The proof does not belong to this task.");
       // An identical copy left in the folder stands in for a lost one (INF-3672).
-      restoreKeptCopy(home, file, {
-        taskId,
-        sha256: expected,
-        ...(file === item.file ? { bytes: item.bytes } : {}),
-      });
+      if (restore) {
+        restoreKeptCopy(home, file, {
+          taskId,
+          sha256: expected,
+          ...(file === item.file ? { bytes: item.bytes } : {}),
+        });
+      }
       const path = keptPath(join(home, file));
       if (dirname(path) !== home) throw new Error("Kept proof must stay in its task's folder.");
       const info = statSync(path);

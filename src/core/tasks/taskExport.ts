@@ -1,6 +1,8 @@
 import { checkSnapshotSchema } from "@shared/checkSnapshot";
 import { committedPlacementSchema } from "@shared/placement";
+import { deliveryForRecord } from "@shared/repos";
 import { workShapeSchema } from "@shared/routingPolicy";
+import { archivedOutcomeFactsSchema } from "@shared/taskOutcomes";
 import { effectiveTaskPoliciesSchema } from "@shared/taskPolicies";
 import {
   taskActivitySchema,
@@ -31,13 +33,15 @@ import {
   taskSessionSchema,
 } from "../storage/taskSessionStore";
 import type { SavedSpecification } from "../storage/taskSpecificationStore";
+import type { TaskDeliveries } from "./taskDeliveries";
+import { archiveOutcomeFacts } from "./taskOutcomes";
 
 /**
  * The task record as JSONL (task-system P5, design section 12): one line
  * per row of the five record tables - projects, tasks, timeline events,
  * links, captain asks - behind one header line, in the stores' own field
- * vocabulary. The export is the record itself, verbatim: nothing derived
- * (flags, views, feed lines) and nothing from outside the record (session
+ * vocabulary. Outcomes carry declarations and links as inert historical facts,
+ * never live proof. No live views, feed lines or conversation copies ride the record (session
  * JSONL stays in place under `crewmates/<id>/sessions`, durable by D2;
  * worktree and session paths are exported as the machine-local strings
  * they are). Timeline event ids are storage-local and left out; order is
@@ -89,6 +93,7 @@ const deliverySchema = z.object({
   checks: checkSnapshotSchema.optional(),
   landedMode: z.enum(["fast-forward", "merge", "pr"]).optional(),
   closedPolicies: effectiveTaskPoliciesSchema.optional(),
+  archivedOutcomes: archivedOutcomeFactsSchema.optional(),
   result: z.object({ at: z.number(), value: z.record(z.string(), z.unknown()) }).optional(),
 });
 
@@ -253,6 +258,7 @@ export type TaskExportBundle = {
 export type TaskExportSource = {
   projects: { list(): ProjectRecord[] };
   list(): TaskRecord[];
+  delivery?: Pick<TaskDeliveries, "outcomes">;
   archive?: {
     recordedSessions?(id: string): TaskSession[];
     sessionObservations?(
@@ -327,9 +333,15 @@ export function exportTaskRecords(source: TaskExportSource, now = Date.now()): s
       const conversation = task.sessionFile
         ? source.archive?.recordedConversation?.(task.id)
         : undefined;
+      const archivedOutcomes = task.shape?.unsafe_data_reader
+        ? undefined
+        : archiveOutcomeFacts(task, source.delivery?.outcomes(task));
       return {
         kind: "task",
         ...rest,
+        ...(archivedOutcomes
+          ? { delivery: { mode: deliveryForRecord(task), ...rest.delivery, archivedOutcomes } }
+          : {}),
         taskKind: kind,
         ...(sessions.length ? { sessions } : {}),
         ...(sessionObservations.length ? { sessionObservations } : {}),

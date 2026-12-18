@@ -4111,6 +4111,7 @@ recordKnowledgeUsedNote
 recordLabelKnowledgeUsed		
 recordLabelLiveValidation		
 recordLabelMore		
+recordLabelOutcomes		
 recordLandsCare	care	
 recordLandsMerged		
 recordMergingAsksFirst		
@@ -4143,11 +4144,23 @@ recordMoreComputerChoice
 recordMoreDelivery		
 recordMoreGoesInto		
 recordMoreKnowledge	count	count
+recordMoreOutcomes		
 recordMoreValidation		
 recordMoveCancelling	computer	
 recordMoveKeepsWorking		
 recordMoveMessagesWait		
 recordOpenKeptEvidence		
+recordOutcomeAcceptedGap		
+recordOutcomeConflict		
+recordOutcomeEvidenceUnavailable	name	
+recordOutcomeFailed		
+recordOutcomeNoCheck		
+recordOutcomeNotTested		
+recordOutcomeObserved		
+recordOutcomeReconcile		
+recordOutcomeSource	key,part	
+recordOutcomeStale		
+recordOutcomeVerified		
 recordPartsClosedFold	count	count
 recordPartsCountBacklog	count	count
 recordPartsCountIdle	count	count

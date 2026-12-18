@@ -22,6 +22,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { standingDependencyWaits } from "./dependencyWaits";
 import { openWorkUnderFinished, settlePartsStatus } from "./partsStatus";
 import { type ConcernedEventView, condenseActivity } from "./recordActivity";
+import { outcomeWorkHead } from "./taskOutcomes";
 import type { TaskProtocolOptions } from "./taskProtocolOptions";
 import { TaskService } from "./taskService";
 import { crewFilingOrigin, graphFor, type LiveFacts, tiersOf, viewOf } from "./taskView";
@@ -190,34 +191,49 @@ export function taskDetailOf(
   });
   const proof = liveValidationSummary(
     record.delivery?.liveValidation,
-    record.delivery?.headSha ?? record.delivery?.validationHead,
+    outcomeWorkHead(record.delivery),
     Boolean(record.delivery?.prUrl || record.delivery?.changeLabel),
     sameFilesOf(record.delivery),
   );
-  if (proof && options.validationEvidence) {
-    for (const row of proof.rows) row.evidence = options.validationEvidence(id, row.evidence);
+  const readEvidence = options.validationEvidence;
+  const resolved = new Map<ValidationEvidence, ValidationEvidence>();
+  function readFiles(items: ValidationEvidence[]) {
+    if (!readEvidence) return items;
+    const unread = items.filter((item) => !resolved.has(item));
+    const viewed = readEvidence(id, unread);
+    const byId = new Map(viewed.map((file) => [file.id, file]));
+    for (const raw of unread) {
+      const match = byId.get(raw.id);
+      if (match) resolved.set(raw, match);
+    }
+    return items.flatMap((item) => {
+      const file = resolved.get(item);
+      return file ? [file] : [];
+    });
   }
+  if (proof) for (const row of proof.rows) row.evidence = readFiles(row.evidence);
   const outcomes = tasks.delivery.outcomes(record);
-  const outcomeFiles = new Map<string, ValidationEvidence>();
+  const outcomeFiles = new Map<number, Map<string, ValidationEvidence>>();
   for (const item of outcomes?.items ?? []) {
     for (const check of item.checks) {
       for (const ref of check.evidence) {
         if (!ref.available || ref.taskId !== record.id) continue;
-        const key = `${ref.runRevision}:${ref.id}`;
-        if (outcomeFiles.has(key)) continue;
+        const files = outcomeFiles.get(ref.runRevision) ?? new Map<string, ValidationEvidence>();
+        if (files.has(ref.id)) continue;
         const evidence = record.delivery?.liveValidation?.runs
           .find(({ revision }) => revision === ref.runRevision)
           ?.evidence.find(({ id }) => id === ref.id);
-        if (evidence) outcomeFiles.set(key, evidence);
+        if (evidence) {
+          files.set(ref.id, evidence);
+          outcomeFiles.set(ref.runRevision, files);
+        }
       }
     }
   }
-  const files = [...outcomeFiles.values()];
-  const viewedFiles = options.validationEvidence?.(id, files) ?? files;
   const outcomeEvidence = Object.fromEntries(
-    [...outcomeFiles.keys()].flatMap((key, index) => {
-      const file = viewedFiles[index];
-      return file ? [[key, file] as const] : [];
+    [...outcomeFiles].flatMap(([revision, files]) => {
+      const items = [...files.values()];
+      return readFiles(items).map((file) => [`${revision}:${file.id}`, file]);
     }),
   );
   // Every pull request on the task, from the changes its record keeps,

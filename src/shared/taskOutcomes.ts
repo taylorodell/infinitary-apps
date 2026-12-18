@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validationOutcomeLinkSchema } from "./liveValidation";
 import { planOutcomeIdSchema } from "./planParts";
 
 const outcomeStatus = z.enum([
@@ -43,3 +44,22 @@ export const taskOutcomesSchema = z.object({
   ),
 });
 export type TaskOutcomes = z.infer<typeof taskOutcomesSchema>;
+
+const archivedEvidence =
+  taskOutcomesSchema.shape.items.element.shape.checks.element.shape.evidence.element.omit({
+    available: true,
+  });
+const archivedCheck = taskOutcomesSchema.shape.items.element.shape.checks.element
+  .omit({ status: true, evidence: true })
+  .extend({ evidence: z.array(archivedEvidence) });
+export const archivedOutcomeFactsSchema = taskOutcomesSchema.omit({ items: true }).extend({
+  items: z.array(
+    taskOutcomesSchema.shape.items.element
+      .omit({ status: true, checks: true })
+      .extend({ checks: z.array(archivedCheck) }),
+  ),
+  bindings: z.array(
+    z.object({ revision: z.number(), links: z.array(validationOutcomeLinkSchema) }),
+  ),
+});
+export type ArchivedOutcomeFacts = z.infer<typeof archivedOutcomeFactsSchema>;

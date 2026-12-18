@@ -73,7 +73,7 @@ import { moveOwnBranch, type OwnBranchMove } from "./ownBranchMove";
 import { keptStepTag, stepWaits } from "./stepWaits";
 import { deliveryRetiredAtOrigin } from "./taskDeliveryRetire";
 import { TaskGraphRefusal } from "./taskGraph";
-import { outcomeLinkRefusal, readTaskOutcomes } from "./taskOutcomes";
+import { outcomeLinkRefusal, readOutcomeSource, readTaskOutcomes } from "./taskOutcomes";
 import { TaskService } from "./taskService";
 import { type DeliveryObservation, keyOrId, type TaskWriter } from "./taskWriter";
 
@@ -152,7 +152,11 @@ export class TaskDeliveries {
           : {}),
         ...context,
         outcomeLinkRefusal: (links, scenarios) =>
-          outcomeLinkRefusal(this.outcomes(task), links, scenarios),
+          outcomeLinkRefusal(
+            readOutcomeSource(this.tasks, this.outcomeCards, task),
+            links,
+            scenarios,
+          ),
         at: this.writer.now(),
         deviceId: task.deviceId ?? null,
       });

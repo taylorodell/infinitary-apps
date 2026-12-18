@@ -621,6 +621,7 @@ export class CrewBrief {
       const outcomeTask = reviewed ?? record;
       const outcomes = outcomeTask && this.options.tasks.delivery.outcomes(outcomeTask);
       if (outcomes)
+        // i18n-exempt: private facts served to builder and reviewer models.
         sections.push([`Declared plan outcomes (private task facts): ${JSON.stringify(outcomes)}`]);
       const plan = basisFacts(this.options, this.host.cards, reviewed);
       if (reviewed && plan)

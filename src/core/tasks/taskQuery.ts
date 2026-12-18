@@ -535,6 +535,8 @@ export function queryTasks(
         // compact index and never carries bodies in bulk.
         .map((record) => {
           const resolved = one ? resolution(record.id) : undefined;
+          const outcomes =
+            one && !record.shape?.unsafe_data_reader ? tasks.delivery.outcomes(record) : undefined;
           const row = toRow(tasks, record, projectKeys, repoName, one ? cardBody : undefined);
           return {
             ...row,
@@ -574,9 +576,7 @@ export function queryTasks(
                   },
                 }
               : {}),
-            ...(one && !record.shape?.unsafe_data_reader
-              ? { outcomes: tasks.delivery.outcomes(record) }
-              : {}),
+            ...(outcomes ? { outcomes } : {}),
             ...(one && record.delivery?.validationAssignment
               ? { validation_assignment: record.delivery.validationAssignment }
               : {}),

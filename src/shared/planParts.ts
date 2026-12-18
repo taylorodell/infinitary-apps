@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type PlanEvent, planEventSchema } from "./planEvent";
+import type { RequiredAction } from "./requiredActions";
 import { isAnswerKind, KINDS_BY_DELIVERABLE } from "./routingPolicy";
 import { shortTitleRefusal, TASK_TITLE_MAX } from "./taskTitle";
 
@@ -155,12 +156,14 @@ export const planPartSchema = z
       if (seen.has(outcome.id))
         refuse(
           ["outcomes", index, "id"],
+          // i18n-exempt: served to the model declaring the plan.
           `Outcome ID ${outcome.id} must be unique within its part.`,
         );
       seen.add(outcome.id);
       if (!uniqueGoalQuote(part.goal, outcome.goalQuote))
         refuse(
           ["outcomes", index, "goalQuote"],
+          // i18n-exempt: served to the model declaring the plan.
           "Quote an exact, unique excerpt of the part goal.",
         );
     }
@@ -213,6 +216,7 @@ export type PlanChain = {
     at: number;
     tasks: Record<string, string>;
     changes: PlanChange[];
+    declaredSteps?: RequiredAction[];
     parts: PlanPart[];
   };
   /** The first mate heard once that the approved plan is not filed. */

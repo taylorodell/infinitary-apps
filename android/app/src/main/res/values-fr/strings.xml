@@ -4779,6 +4779,7 @@
     <string name="recordLabelKnowledgeUsed">Connaissances utilisées</string>
     <string name="recordLabelLiveValidation">Validation en direct</string>
     <string name="recordLabelMore">Plus</string>
+    <string name="recordLabelOutcomes">Résultats</string>
     <string name="recordLandsCare">soin : %1$s</string>
     <string name="recordLandsMerged">fusionnée</string>
     <string name="recordMergingAsksFirst">Demande d’abord</string>
@@ -4815,11 +4816,23 @@
         <item quantity="many">connaissances : %1$s</item>
         <item quantity="other">connaissances : %1$s</item>
     </plurals>
+    <string name="recordMoreOutcomes">résultats</string>
     <string name="recordMoreValidation">validation en direct</string>
     <string name="recordMoveCancelling">Annulation du déplacement : elle reste sur %1$s dès que %1$s le confirme. Les messages qui lui sont adressés attendent jusque-là.</string>
     <string name="recordMoveKeepsWorking">D\'ici là, elle continue de travailler.</string>
     <string name="recordMoveMessagesWait">Les messages qui lui sont adressés attendent qu\'elle soit ouverte là-bas.</string>
     <string name="recordOpenKeptEvidence">Ouvrir la preuve conservée</string>
+    <string name="recordOutcomeAcceptedGap">Lacune acceptée</string>
+    <string name="recordOutcomeConflict">Les derniers choix contredisent la partie enregistrée. Votre second doit les concilier.</string>
+    <string name="recordOutcomeEvidenceUnavailable">Preuve conservée indisponible : %1$s</string>
+    <string name="recordOutcomeFailed">Échec</string>
+    <string name="recordOutcomeNoCheck">Aucune vérification obligatoire n’est liée.</string>
+    <string name="recordOutcomeNotTested">Non testé</string>
+    <string name="recordOutcomeObserved">Observé en direct</string>
+    <string name="recordOutcomeReconcile">Cet extrait ne désigne plus un passage unique de l’objectif actuel.</string>
+    <string name="recordOutcomeSource">Plan %1$s · Partie %2$s</string>
+    <string name="recordOutcomeStale">À revérifier</string>
+    <string name="recordOutcomeVerified">Vérifié</string>
     <plurals name="recordPartsClosedFold">
         <item quantity="one">%1$s partie close</item>
         <item quantity="many">%1$s parties closes</item>

@@ -11,7 +11,7 @@ import {
   type ValidationScenario,
 } from "@shared/liveValidation";
 import { isAnswerPart, uniqueGoalQuote } from "@shared/planParts";
-import type { OutcomeStatus, TaskOutcomes } from "@shared/taskOutcomes";
+import type { ArchivedOutcomeFacts, OutcomeStatus, TaskOutcomes } from "@shared/taskOutcomes";
 import { sameFilesOf } from "../orchestrator/reviewCarry";
 import type { CardStore } from "../storage/cardStore";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -73,7 +73,11 @@ function filedOwner(tasks: TaskService, task: TaskRecord) {
 }
 
 export function outcomeLinkRefusal(
-  outcomes: TaskOutcomes | undefined,
+  outcomes:
+    | (Pick<TaskOutcomes, "sourceToken"> & {
+        items: Pick<TaskOutcomes["items"][number], "id" | "needsReconciliation">[];
+      })
+    | undefined,
   links: readonly ValidationOutcomeLink[],
   scenarios: readonly ValidationScenario[],
 ): string | undefined {
@@ -81,19 +85,24 @@ export function outcomeLinkRefusal(
   const scenarioIds = new Set(scenarios.map(({ id }) => id));
   for (const link of links) {
     const outcome = outcomes?.items.find(({ id }) => id === link.outcomeId);
-    // i18n-exempt: these refusals guide the builder's next typed report.
     if (!outcome)
+      // i18n-exempt: served as a report tool refusal.
       return `Outcome ${link.outcomeId} is not declared for this filed part. Read this task by key.`;
     if (outcome.needsReconciliation)
+      // i18n-exempt: served as a report tool refusal.
       return `Outcome ${link.outcomeId} no longer quotes the filed scope uniquely. Reconcile it through the source plan or task scope.`;
     if (link.sourceToken !== outcomes?.sourceToken)
+      // i18n-exempt: served as a report tool refusal.
       return `Outcome ${link.outcomeId} has a stale source token. Re-read this task by key before linking checks.`;
+    // i18n-exempt: served as a report tool refusal.
     if (seen.has(link.outcomeId)) return `Link outcome ${link.outcomeId} once per plan revision.`;
     seen.add(link.outcomeId);
     if (new Set(link.scenarioIds).size !== link.scenarioIds.length)
+      // i18n-exempt: served as a report tool refusal.
       return `Link each scenario only once for outcome ${link.outcomeId}.`;
     const unknown = link.scenarioIds.find((id) => !scenarioIds.has(id));
     if (unknown)
+      // i18n-exempt: served as a report tool refusal.
       return `Link outcome ${link.outcomeId} only to scenarios in this revision; ${unknown} is absent.`;
   }
   return undefined;
@@ -101,18 +110,28 @@ export function outcomeLinkRefusal(
 
 type EvidenceAvailable = (taskId: string, item: ValidationEvidence) => boolean;
 
-export function readTaskOutcomes(
-  tasks: TaskService,
-  cards: Pick<CardStore, "observations" | "resolutionOf">,
-  task: TaskRecord,
-  available?: EvidenceAvailable,
-): TaskOutcomes | undefined {
+export function outcomeWorkHead(delivery: TaskRecord["delivery"]): string | undefined {
+  const pushed = delivery?.headSha;
+  const ahead = delivery?.unpushed;
+  return (
+    delivery?.localTip?.head ??
+    (ahead && (!pushed || ahead.pushed === pushed) ? ahead.head : undefined) ??
+    pushed ??
+    delivery?.validationHead ??
+    (delivery?.reviewFrom?.proof ? delivery.reviewSha : undefined)
+  );
+}
+
+type OutcomeCards = Pick<CardStore, "observations" | "resolutionOf" | "messages">;
+
+export function readOutcomeSource(tasks: TaskService, cards: OutcomeCards, task: TaskRecord) {
   const source = filedOwner(tasks, task);
   if (!source) return undefined;
   const { plan, offer, chain, filed, part, declared, owner } = source;
   const resolution = cards.resolutionOf(offer.cardId);
   const current = currentPlanAnswers(cards, offer.cardId, resolution?.answers);
-  const applied = resolvePlan(chain, offer.actions, filed.changes, current ?? []);
+  const steps = filed.declaredSteps ?? offer.actions;
+  const applied = resolvePlan(chain, steps, filed.changes, current ?? []);
   const currentPart =
     "refused" in applied ? undefined : applied.parts.find(({ id }) => id === part.id);
   const filingConflict = !currentPart || stable(currentPart) !== stable(part);
@@ -127,7 +146,26 @@ export function readTaskOutcomes(
         part: { ...part, outcomes: [...outcomes].sort((a, b) => a.id.localeCompare(b.id)) },
         applied: filed.changes.filter(({ id }) => id === part.id),
         request: plan.intent,
-        action: resolution?.action,
+        approval: {
+          action: resolution?.action,
+          body: resolution?.offer?.body ?? resolution?.card.body,
+          choice: (resolution?.offer ?? resolution?.card)?.actions.find(
+            ({ id }) => id === resolution?.action,
+          )?.label,
+          notes: resolution?.carried?.notes?.map(({ comment, excerpt }) => ({ comment, excerpt })),
+        },
+        filedParts: filed.parts,
+        filedSteps: steps,
+        thread: cards.messages(offer.cardId).flatMap((message) =>
+          message.who === "captain" && (message.text.trim() || message.notes?.length)
+            ? [
+                {
+                  text: message.text,
+                  notes: message.notes?.map(({ comment, excerpt }) => ({ comment, excerpt })),
+                },
+              ]
+            : [],
+        ),
         answers: current
           ?.map(({ name, values, json, written, skipped }) => ({
             name,
@@ -140,14 +178,32 @@ export function readTaskOutcomes(
       }),
     )
     .digest("hex");
+  return {
+    source: { taskId: plan.id, key: plan.key || plan.id, cardId: offer.cardId, partId: part.id },
+    sourceToken,
+    filingConflict,
+    items: outcomes.map(({ id, goalQuote }) => ({
+      id,
+      goalQuote,
+      needsReconciliation:
+        !uniqueGoalQuote(part.goal, goalQuote) || !uniqueGoalQuote(currentGoal, goalQuote),
+    })),
+  };
+}
 
+export function readTaskOutcomes(
+  tasks: TaskService,
+  cards: OutcomeCards,
+  task: TaskRecord,
+  available?: EvidenceAvailable,
+): TaskOutcomes | undefined {
+  const source = readOutcomeSource(tasks, cards, task);
+  if (!source) return readArchivedOutcomes(task.delivery?.archivedOutcomes);
+  const { sourceToken, filingConflict } = source;
   const state = task.delivery?.liveValidation;
   const latest = latestValidationRun(state);
-  const delivery = task.delivery;
-  const head =
-    delivery?.headSha ??
-    delivery?.validationHead ??
-    (delivery?.reviewFrom?.proof ? delivery.reviewSha : undefined);
+  const head = outcomeWorkHead(task.delivery);
+  const availability = new Map<string, boolean>();
   const sameFiles = sameFilesOf(task.delivery);
   const accepted = acceptedValidation(state, head, sameFiles).ready;
   const plans = state?.plans ?? [];
@@ -157,98 +213,111 @@ export function readTaskOutcomes(
       ?.outcomeLinks?.find((link) => link.outcomeId === id);
   }
   return {
-    source: { taskId: plan.id, key: plan.key || plan.id, cardId: offer.cardId, partId: part.id },
-    sourceToken,
-    filingConflict,
-    items: outcomes.map(({ id, goalQuote }) => {
-      const needsReconciliation =
-        !uniqueGoalQuote(part.goal, goalQuote) || !uniqueGoalQuote(currentGoal, goalQuote);
+    ...source,
+    items: source.items.map(({ id, goalQuote, needsReconciliation }) => {
       const currentLink = linkAt(state?.scenarioRevision, id);
-      const priorRun = state?.runs.findLast((run) => Boolean(linkAt(run.scenarioRevision, id)));
-      const link = currentLink ?? linkAt(priorRun?.scenarioRevision, id);
-      const checks: TaskOutcomes["items"][number]["checks"] = (link?.scenarioIds ?? []).map(
-        (scenarioId) => {
-          const run =
-            latest?.scenarioRevision === state?.scenarioRevision && currentLink ? latest : priorRun;
-          const scenario = state?.scenarios.find((candidate) => candidate.id === scenarioId);
-          const historical = plans
-            .find(({ revision }) => revision === run?.scenarioRevision)
-            ?.scenarios.find((candidate) => candidate.id === scenarioId);
-          const observation = run?.observations.find(
-            (candidate) => candidate.scenario === scenarioId,
-          );
-          const home = observation?.carriedFrom ?? run?.revision;
-          const ownerRun = state?.runs.find(({ revision }) => revision === home);
-          const origin = ownerRun?.scenarioRevision;
-          const continuous =
-            currentLink &&
-            origin !== undefined &&
-            linkAt(origin, id) &&
-            run &&
-            plans
-              .filter(({ revision }) => revision >= origin && revision <= run.scenarioRevision)
-              .every(({ outcomeLinks }) => {
-                const binding = outcomeLinks?.find((entry) => entry.outcomeId === id);
-                return (
-                  binding?.sourceToken === sourceToken &&
-                  binding.scenarioIds.length === currentLink.scenarioIds.length &&
-                  currentLink.scenarioIds.every((id) => binding.scenarioIds.includes(id))
-                );
-              });
-          const evidence = observationEvidence(state, run, observation).map((item) => ({
+      const currentIds = new Set(currentLink?.scenarioIds ?? []);
+      const historicalRuns = new Map<string, NonNullable<typeof latest>>();
+      for (const run of state?.runs ?? []) {
+        const linked = linkAt(run.scenarioRevision, id)?.scenarioIds ?? [];
+        for (const scenarioId of linked) {
+          if (run.observations.some(({ scenario }) => scenario === scenarioId))
+            historicalRuns.set(scenarioId, run);
+        }
+      }
+      const scenarioIds = new Set([...currentIds, ...historicalRuns.keys()]);
+      const checks: TaskOutcomes["items"][number]["checks"] = [...scenarioIds].map((scenarioId) => {
+        const run = historicalRuns.get(scenarioId);
+        const isCurrent = currentIds.has(scenarioId);
+        const scenario = isCurrent
+          ? state?.scenarios.find((candidate) => candidate.id === scenarioId)
+          : undefined;
+        const historical = plans
+          .find(({ revision }) => revision === run?.scenarioRevision)
+          ?.scenarios.find((candidate) => candidate.id === scenarioId);
+        const observation = run?.observations.find(
+          (candidate) => candidate.scenario === scenarioId,
+        );
+        const home = observation?.carriedFrom ?? run?.revision;
+        const ownerRun = state?.runs.find(({ revision }) => revision === home);
+        const origin = ownerRun?.scenarioRevision;
+        const continuous =
+          currentLink &&
+          origin !== undefined &&
+          linkAt(origin, id) &&
+          run &&
+          plans
+            .filter(({ revision }) => revision >= origin && revision <= run.scenarioRevision)
+            .every(({ outcomeLinks }) => {
+              const binding = outcomeLinks?.find((entry) => entry.outcomeId === id);
+              return (
+                binding?.sourceToken === sourceToken &&
+                binding.scenarioIds.length === currentLink.scenarioIds.length &&
+                currentLink.scenarioIds.every((id) => binding.scenarioIds.includes(id))
+              );
+            });
+        const evidence = observationEvidence(state, run, observation).map((item) => {
+          const key = `${home}:${item.id}`;
+          let present = availability.get(key);
+          if (present === undefined) {
+            present = available?.(task.id, item) ?? false;
+            availability.set(key, present);
+          }
+          return {
             id: item.id,
             description: item.description,
             taskId: task.id,
             runRevision: home ?? 0,
-            available: available?.(task.id, item) ?? false,
-          }));
-          const stale =
-            needsReconciliation ||
-            filingConflict ||
-            !currentLink ||
-            currentLink.sourceToken !== sourceToken ||
-            Boolean(
-              run &&
-                (run.scenarioRevision !== state?.scenarioRevision ||
-                  !scenario ||
-                  !head ||
-                  (!sameFiles(run.head, head) && !accepted) ||
-                  !continuous),
-            );
-          const proof =
-            run?.completion === "complete" &&
-            run.verdict !== "no-surface" &&
-            observation &&
-            demonstrated(observation) &&
-            evidence.length === observation.evidence.length &&
-            evidence.length > 0 &&
-            evidence.every((item) => item.available);
-          const status: OutcomeStatus = stale
-            ? "stale"
-            : observation?.result === "fail"
-              ? "failed"
-              : state &&
-                  scenario &&
-                  observation?.result === "untested" &&
-                  gapPermission(state, scenario, observation)
-                ? "accepted-gap"
-                : proof
-                  ? accepted
-                    ? "verified"
-                    : "observed"
-                  : "not-tested";
-          return {
-            id: scenarioId,
-            action: scenario?.action ?? historical?.action ?? scenarioId,
-            required: (scenario ?? historical)?.importance !== "supplementary",
-            status,
-            ...(observation ? { reason: observation.reason ?? observation.actual } : {}),
-            evidence,
+            available: present,
           };
-        },
-      );
-      const required = checks.filter((check) => check.required);
-      const has = (status: OutcomeStatus) => checks.some((check) => check.status === status);
+        });
+        const stale =
+          needsReconciliation ||
+          filingConflict ||
+          !isCurrent ||
+          (Boolean(run) && currentLink?.sourceToken !== sourceToken) ||
+          Boolean(
+            run &&
+              (run.scenarioRevision !== state?.scenarioRevision ||
+                !scenario ||
+                !head ||
+                (!sameFiles(run.head, head) && !accepted) ||
+                !continuous),
+          );
+        const proof =
+          run?.completion === "complete" &&
+          run.verdict !== "no-surface" &&
+          observation &&
+          demonstrated(observation) &&
+          evidence.length === observation.evidence.length &&
+          evidence.length > 0 &&
+          evidence.every((item) => item.available);
+        const status: OutcomeStatus = stale
+          ? "stale"
+          : observation?.result === "fail"
+            ? "failed"
+            : state &&
+                scenario &&
+                observation?.result === "untested" &&
+                gapPermission(state, scenario, observation)
+              ? "accepted-gap"
+              : proof
+                ? accepted
+                  ? "verified"
+                  : "observed"
+                : "not-tested";
+        return {
+          id: scenarioId,
+          action: (stale && historical ? historical.action : scenario?.action) ?? scenarioId,
+          required: (scenario ?? historical)?.importance !== "supplementary",
+          status,
+          ...(observation ? { reason: observation.reason ?? observation.actual } : {}),
+          evidence,
+        };
+      });
+      const relevant = currentLink ? checks.filter((check) => currentIds.has(check.id)) : checks;
+      const required = relevant.filter((check) => check.required);
+      const has = (status: OutcomeStatus) => relevant.some((check) => check.status === status);
       const status: OutcomeStatus =
         needsReconciliation || filingConflict
           ? "stale"
@@ -265,5 +334,48 @@ export function readTaskOutcomes(
                     : "observed";
       return { id, goalQuote, needsReconciliation, status, checks };
     }),
+  };
+}
+
+export function archiveOutcomeFacts(
+  task: TaskRecord,
+  outcomes: TaskOutcomes | undefined,
+): ArchivedOutcomeFacts | undefined {
+  if (task.delivery?.archivedOutcomes) return task.delivery.archivedOutcomes;
+  if (!outcomes) return undefined;
+  return {
+    ...outcomes,
+    items: outcomes.items.map(({ status: _status, checks, ...item }) => ({
+      ...item,
+      checks: checks.map(({ status: _status, evidence, ...check }) => ({
+        ...check,
+        evidence: evidence.map(({ available: _available, ...ref }) => ref),
+      })),
+    })),
+    bindings: (task.delivery?.liveValidation?.plans ?? []).flatMap(({ revision, outcomeLinks }) =>
+      outcomeLinks?.length ? [{ revision, links: outcomeLinks }] : [],
+    ),
+  };
+}
+
+function readArchivedOutcomes(
+  archived: ArchivedOutcomeFacts | undefined,
+): TaskOutcomes | undefined {
+  if (!archived) return undefined;
+  const { bindings: _bindings, items, ...source } = archived;
+  return {
+    ...source,
+    items: items.map(({ checks, ...item }) => ({
+      ...item,
+      status:
+        item.needsReconciliation || checks.some((check) => check.evidence.length)
+          ? "stale"
+          : "not-tested",
+      checks: checks.map(({ evidence, ...check }) => ({
+        ...check,
+        status: evidence.length ? "stale" : "not-tested",
+        evidence: evidence.map((ref) => ({ ...ref, available: false })),
+      })),
+    })),
   };
 }
