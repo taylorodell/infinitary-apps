@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { DeviceView } from "@shared/devices";
 import { englishOf } from "@shared/i18n/said";
 import { describe, expect, it, vi } from "vitest";
@@ -16,6 +17,12 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { Computers } from "../devices/computers";
 import { removeFromHome } from "../helper/fromHome";
+import {
+  keepOwnerOnly,
+  keepsToOwner,
+  powerShellAccess,
+  readAnsweredList,
+} from "../storage/ownerOnly";
 import { SettingsStore } from "../storage/settingsStore";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
 import { KeptFilesElsewhere } from "../tasks/keptFilesElsewhere";
@@ -137,16 +144,23 @@ describe("leftovers on a computer that runs work", () => {
 
   it("brings a purged task's work home to the project its clone there was made from, though each computer's git rewrites that address its own way", async () => {
     const project = await gitProject();
-    const forge = join(project.origin, "..");
+    const forge = dirname(project.origin).split(sep).join("/");
+    const homeUrl = pathToFileURL(project.origin).href;
     const address = "git@forge.example.test:owner/origin.git";
     // That computer reaches the address through a rule for its whole host;
     // the checkout here through a rule of its own, which names it another way.
     const config = join(scratchDir("infinitary-placed-rewrite-"), "gitconfig");
-    writeFileSync(config, `[url "${forge}/"]\n\tinsteadOf = git@forge.example.test:owner/\n`);
+    await git(project.home, [
+      "config",
+      "--file",
+      config,
+      `url.${forge}/.insteadOf`,
+      "git@forge.example.test:owner/",
+    ]);
     vi.stubEnv("GIT_CONFIG_GLOBAL", config);
     vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
     await git(project.home, ["remote", "set-url", "origin", address]);
-    await git(project.home, ["config", `url.file://${forge}/origin.git.insteadOf`, address]);
+    await git(project.home, ["config", `url.${homeUrl}.insteadOf`, address]);
     const at = await world(() => project.forge(Buffer.alloc(0)));
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
@@ -155,9 +169,7 @@ describe("leftovers on a computer that runs work", () => {
     await expect.poll(() => home.tasks.get("t-rewritten")?.activity).toBe("idle");
     const work = at.folders("t-rewritten").work;
     expect(await git(work, ["remote", "get-url", "origin"])).toBe(`${forge}/origin.git`);
-    expect(await git(project.home, ["remote", "get-url", "origin"])).toBe(
-      `file://${forge}/origin.git`,
-    );
+    expect(await git(project.home, ["remote", "get-url", "origin"])).toBe(homeUrl);
     writeFileSync(join(work, "footer.html"), "<footer>blue</footer>\n");
     const tip = await commit(work, "feat: a blue footer");
 
@@ -317,8 +329,11 @@ describe("removing a computer that runs work", () => {
     const { project, at, home, work } = await busyComputer();
     const { computers } = devicesOf(at);
     writeFileSync(join(work, "only-copy.txt"), "unique work\n");
-    const metadata = readFileSync(join(work, ".git"), "utf8");
-    writeFileSync(join(work, ".git"), `gitdir: ${join(at.dataDir, "missing")}\n`);
+    // Git for Windows hides this file. Opening it with the create flag would fail with EPERM.
+    const pointer = join(work, ".git");
+    const saved = join(at.dataDir, "saved-git-pointer");
+    renameSync(pointer, saved);
+    writeFileSync(pointer, `gitdir: ${join(at.dataDir, "missing")}\n`);
     await expect(computers.remove(at.deviceId)).rejects.toThrow("It stays on your list");
     expect(home.tasks.get("t-gone")?.workspaceState).toBe("present");
     expect(
@@ -331,7 +346,7 @@ describe("removing a computer that runs work", () => {
         .map((device) => device.id),
     ).toContain(at.deviceId);
     expect(readFileSync(join(work, "only-copy.txt"), "utf8")).toBe("unique work\n");
-    writeFileSync(join(work, ".git"), metadata);
+    renameSync(saved, pointer);
     await computers.remove(at.deviceId);
     expect(home.tasks.get("t-gone")?.workspaceState).toBe("removed");
     const kept = await git(project.home, ["rev-parse", keptRefFor("t-gone")]);
@@ -540,6 +555,11 @@ describe("a closed task's files on a computer that runs work", () => {
     const at = await world();
     const home = at.home();
     model([{ text: "Started on the footer." }]);
+    // The harness starts below the Windows work launcher, which protects the parent before use.
+    if (process.platform === "win32") {
+      const { kept } = await keepOwnerOnly([at.dataDir]);
+      expect(kept).toMatchObject([{ kind: "owner-only" }]);
+    }
     await at.start("t-kept");
     await expect.poll(() => home.tasks.get("t-kept")?.activity).toBe("idle");
     await expect.poll(() => home.tasks.get("t-kept")?.shape?.home_copy).toBeDefined();
@@ -591,7 +611,17 @@ describe("a closed task's files on a computer that runs work", () => {
     expect(existsSync(join(kept, "temp", "answers"))).toBe(false);
     expect(existsSync(join(kept, "temp", HANDOVER_IN_DIR_NAME, "sheet.csv"))).toBe(false);
     expect(readFileSync(join(kept, "ABOUT THESE FILES.txt"), "utf8")).toContain(closed.key);
-    expect(statSync(join(at.dataDir, "kept-files")).mode & 0o777).toBe(0o700);
+    const directories = [dirname(kept), kept];
+    if (process.platform === "win32") {
+      const access = await powerShellAccess({ set: [], read: directories });
+      expect(access.read).toHaveLength(directories.length);
+      for (const { sddl, error } of access.read) {
+        if (!sddl) throw new Error(error ?? "Missing kept folder access list");
+        expect(keepsToOwner(readAnsweredList(sddl, access), access.user)).toBe(true);
+      }
+    } else {
+      for (const dir of directories) expect(statSync(dir).mode & 0o777).toBe(0o700);
+    }
 
     const files = await home.placed.removeClosedTaskFiles(closed, { ...keep, outside: undefined });
     expect(files.keptFiles).toContain("evidence");
