@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-batch-result-paths",
+      "reason": "Only the batch-confirm test changes how it compares Windows result directories with the workflow upload path."
+    }
+  ]
+}
