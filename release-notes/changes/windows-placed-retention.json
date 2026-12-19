@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-placed-retention",
+      "reason": "Only the integration tests for keeping work on another computer change, not the app."
+    }
+  ]
+}
