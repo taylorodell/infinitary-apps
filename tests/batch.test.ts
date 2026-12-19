@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { confirmFiles, confirmRound } from "../scripts/batch-confirm.ts";
 import { legacyJobName } from "../scripts/ci-job-names.mjs";
+import { normalizePathSeparators } from "../scripts/text-files.ts";
 import { RUNS_DIR } from "./e2e/runEvidence.ts";
 import {
   loadYamlFile,
@@ -169,7 +170,7 @@ describe("the batch's confirm", () => {
     expect(["success", "failure", "skipped"].map(keeps)).toEqual([false, true, false]);
     // Each Playwright run's directory, where a failed journey's trace,
     // picture and error context land, sits inside the kept folder.
-    const runs = `${rounds["working-directory"]}/${RUNS_DIR}/`;
+    const runs = `${rounds["working-directory"]}/${normalizePathSeparators(RUNS_DIR)}/`;
     expect(runs.startsWith(String(kept.with!.path)), runs).toBe(true);
     for (const job of [batch.jobs["confirm-later"]!, groupConfirm]) {
       const checkout = job.steps!.find((step) => step.with?.path)!;
